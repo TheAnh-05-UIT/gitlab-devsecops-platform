@@ -104,6 +104,7 @@ echo "Đang kiểm tra, mất khoảng một đến hai phút..."
 run fmt terraform fmt -check -recursive "$repo/terraform"
 run validate terraform -chdir="$lab" validate -no-color
 run lint lint
+run guard "$repo/scripts/tests/test-apply-guard.sh"
 run plan terraform -chdir="$lab" plan -input=false -no-color -lock=false -detailed-exitcode
 run gitleaks gitleaks git --no-banner --no-color --redact --log-opts=--all "$repo"
 
@@ -120,6 +121,7 @@ wait
 report 1 "$(rc fmt)" "terraform fmt -check" "$(log fmt)"
 report 1 "$(rc validate)" "terraform validate" "$(log validate)"
 report 1 "$(rc lint)" "ansible-lint" "$(log lint)"
+report 1 "$(rc guard)" "make apply chặn plan có xóa hoặc thay thế" "$(log guard)"
 
 report 2 "$(rc plan)" "terraform plan không có thay đổi" "$(log plan)"
 
