@@ -1,0 +1,16 @@
+# NetworkPolicy của K3s chỉ có hiệu lực 1-2 giây sau khi pod chạy, đủ để mã trong pod
+# mở kết nối ra ngoài. Luật cố định này có trước mọi pod nên không có khe hở đó.
+# Không ảnh hưởng node (kéo image) và phản hồi cho người dùng bên ngoài (không phải NEW).
+[Unit]
+Description=Block new connections from pods to the internet
+Before=k3s.service
+After=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+ExecStart=/bin/sh -c 'iptables -w -t mangle -C FORWARD -s 10.42.0.0/16 ! -d 10.0.0.0/8 -m conntrack --ctstate NEW -j DROP 2>/dev/null || iptables -w -t mangle -I FORWARD -s 10.42.0.0/16 ! -d 10.0.0.0/8 -m conntrack --ctstate NEW -j DROP'
+
+[Install]
+WantedBy=multi-user.target
+RequiredBy=k3s.service

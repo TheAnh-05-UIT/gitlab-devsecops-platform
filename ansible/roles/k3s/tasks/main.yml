@@ -1,0 +1,79 @@
+---
+- name: Create the K3s directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [/etc/rancher/k3s, /etc/k3s-platform]
+
+- name: Configure K3s
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/rancher/k3s/{{ item }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: [config.yaml, registries.yaml, resolv.conf]
+  notify: Restart K3s
+
+- name: Install the pod egress block
+  ansible.builtin.copy:
+    src: pod-egress.service
+    dest: /etc/systemd/system/pod-egress.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Block pods from the internet
+  ansible.builtin.systemd_service:
+    name: pod-egress.service
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Download the K3s installer
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh"
+    dest: "/usr/local/sbin/k3s-install.sh"
+    checksum: "sha256:{{ k3s_install_sha256 }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Read the installed K3s version
+  ansible.builtin.command: k3s --version
+  register: k3s_installed
+  changed_when: false
+  failed_when: false
+
+- name: Install K3s
+  ansible.builtin.command: /usr/local/sbin/k3s-install.sh
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+  when: k3s_version not in (k3s_installed.stdout | default(''))
+  changed_when: true
+
+- name: Apply K3s changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for the node and Traefik
+  ansible.builtin.command: "k3s kubectl {{ item }}"
+  loop:
+    - wait --for=condition=Ready node --all --timeout=5s
+    - -n kube-system rollout status deployment/traefik --timeout=5s
+  register: k3s_ready
+  until: k3s_ready.rc == 0
+  retries: 60
+  delay: 5
+  changed_when: false
+
+- name: Apply the platform manifests
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', item) }}"
+  loop: [platform.yaml.j2, ingress-tls.yaml.j2]
+  register: k3s_apply
+  changed_when: k3s_apply.stdout_lines | reject('search', ' unchanged$') | list | length > 0
+  no_log: "{{ item == 'ingress-tls.yaml.j2' }}"

@@ -1,0 +1,5 @@
+# {{ ansible_managed }}
+configs:
+  registry.{{ k3s_domain }}:
+    tls:
+      ca_file: /usr/local/share/ca-certificates/devsecops-internal-root-ca.crt

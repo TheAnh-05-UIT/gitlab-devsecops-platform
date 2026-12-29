@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: apps-wildcard-tls
+  namespace: kube-system
+type: kubernetes.io/tls
+data:
+  tls.crt: {{ lookup('ansible.builtin.file', k3s_config_dir + '/certs/apps.crt', rstrip=false) | b64encode }}
+  tls.key: {{ lookup('ansible.builtin.file', k3s_config_dir + '/certs/apps.key', rstrip=false) | b64encode }}
+---
+# Mọi Ingress có TLS mà không chỉ định chứng chỉ sẽ dùng chứng chỉ này.
+apiVersion: traefik.io/v1alpha1
+kind: TLSStore
+metadata:
+  name: default
+  namespace: kube-system
+spec:
+  defaultCertificate:
+    secretName: apps-wildcard-tls

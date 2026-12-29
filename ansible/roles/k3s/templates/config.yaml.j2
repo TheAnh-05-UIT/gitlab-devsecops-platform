@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+node-name: k3s-1
+node-ip: {{ k3s_address }}
+tls-san:
+  - {{ ansible_host }}
+write-kubeconfig-mode: "0600"
+secrets-encryption: true
+# Pod và CoreDNS hỏi dnsmasq của VM, nên thấy được devsecops.internal.
+resolv-conf: /etc/rancher/k3s/resolv.conf
+disable:
+  - metrics-server

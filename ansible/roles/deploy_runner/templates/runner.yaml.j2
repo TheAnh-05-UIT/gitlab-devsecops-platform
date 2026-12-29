@@ -1,0 +1,154 @@
+{% set token = lookup('ansible.builtin.ini', 'RUNNER_TOKEN_' + (deploy_runner_name | upper), type='properties', file=deploy_runner_config_dir + '/gitlab-tokens.env') %}
+{% set root_ca = lookup('ansible.builtin.file', deploy_runner_config_dir + '/ca/root-ca.crt') %}
+{% set config %}
+concurrent = 2
+check_interval = 3
+shutdown_timeout = 30
+[[runners]]
+  name = "{{ deploy_runner_name }}"
+  url = "https://gitlab.{{ deploy_runner_domain }}"
+  token = "{{ token }}"
+  executor = "kubernetes"
+  tls-ca-file = "/etc/devsecops/root-ca.crt"
+  [runners.kubernetes]
+    namespace = "{{ deploy_runner_namespace }}"
+    image = "{{ deploy_runner_job_image }}"
+    allowed_images = ["{{ deploy_runner_job_image }}"]
+    allowed_services = [""]
+    privileged = false
+    allow_privilege_escalation = false
+    service_account = "{{ deploy_runner_job_account }}"
+    automount_service_account_token = true
+    pull_policy = "if-not-present"
+    poll_timeout = 300
+    cpu_request = "50m"
+    memory_request = "64Mi"
+    memory_limit = "512Mi"
+    helper_cpu_request = "10m"
+    helper_memory_request = "32Mi"
+    helper_memory_limit = "256Mi"
+    [runners.kubernetes.pod_labels]
+      "platform/runner-job" = "{{ deploy_runner_name }}"
+    [[runners.kubernetes.volumes.config_map]]
+      name = "root-ca"
+      mount_path = "/etc/devsecops"
+      read_only = true
+{% endset %}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: root-ca
+  namespace: {{ deploy_runner_namespace }}
+data:
+  root-ca.crt: {{ (root_ca + '\n') | to_json }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: runner-config
+  namespace: {{ deploy_runner_namespace }}
+stringData:
+  config.toml: {{ config | to_json }}
+---
+# Danh tính của tiến trình runner: chỉ tạo pod cho job trong namespace của nó.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: runner-manager
+  namespace: {{ deploy_runner_namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: runner-manager
+  namespace: {{ deploy_runner_namespace }}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch, create, delete]
+  - apiGroups: [""]
+    resources: [pods/exec, pods/attach]
+    verbs: [get, create, patch, delete]
+  - apiGroups: [""]
+    resources: [pods/log, events]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [secrets, configmaps]
+    verbs: [get, create, update, delete]
+  - apiGroups: [""]
+    resources: [serviceaccounts]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: runner-manager
+  namespace: {{ deploy_runner_namespace }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: runner-manager }
+subjects:
+  - { kind: ServiceAccount, name: runner-manager, namespace: {{ deploy_runner_namespace }} }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: runner
+  namespace: {{ deploy_runner_namespace }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    # GitLab, Registry và ứng dụng qua Traefik.
+    - ports: [{ protocol: TCP, port: 443 }, { protocol: TCP, port: 8443 }]
+    # Kubernetes API sau khi đi qua Service.
+    - to: [{ ipBlock: { cidr: {{ internal_dns_address }}/32 } }]
+      ports: [{ protocol: TCP, port: 6443 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab-runner
+  namespace: {{ deploy_runner_namespace }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: gitlab-runner }
+  template:
+    metadata:
+      labels: { app: gitlab-runner }
+      annotations:
+        # Đổi cấu hình thì pod được tạo lại.
+        platform/config-hash: "{{ (config + root_ca) | hash('sha256') }}"
+    spec:
+      serviceAccountName: runner-manager
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 65533
+        fsGroup: 65533
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: runner
+          image: gitlab/gitlab-runner:alpine-{{ deploy_runner_version }}
+          args: [run, --config=/config/config.toml, --working-directory=/tmp]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: root-ca, mountPath: /etc/devsecops, readOnly: true }
+      volumes:
+        - name: config
+          secret: { secretName: runner-config }
+        - name: root-ca
+          configMap: { name: root-ca }

@@ -1,0 +1,65 @@
+---
+- name: Add the GitLab Runner package repository
+  ansible.builtin.deb822_repository:
+    name: gitlab-runner
+    uris: https://packages.gitlab.com/runner/gitlab-runner/ubuntu/
+    suites: noble
+    components: main
+    signed_by: https://packages.gitlab.com/runner/gitlab-runner/gpgkey
+  register: build_runner_repository
+
+- name: Install GitLab Runner
+  ansible.builtin.apt:
+    name:
+      - "gitlab-runner={{ build_runner_version }}"
+      - "gitlab-runner-helper-images={{ build_runner_version }}"
+    state: present
+    update_cache: "{{ build_runner_repository is changed }}"
+    allow_change_held_packages: true
+
+- name: Hold the GitLab Runner version
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: [gitlab-runner, gitlab-runner-helper-images]
+
+- name: Install the AppArmor profile for rootless BuildKit
+  ansible.builtin.copy:
+    src: buildkit-rootless
+    dest: /etc/apparmor.d/buildkit-rootless
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Load the AppArmor profile
+
+# Trong mạng riêng của job, resolv.conf trỏ tới 127.0.0.11. BuildKit bỏ địa chỉ đó và tự
+# dùng DNS công cộng, vốn bị security group chặn, nên phải chỉ rõ DNS.
+- name: Configure BuildKit
+  ansible.builtin.copy:
+    dest: /etc/buildkitd.toml
+    content: |
+      # Do Ansible quản lý, role build_runner.
+      [dns]
+        nameservers = ["{{ internal_dns_address }}"]
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configure the runners
+  ansible.builtin.template:
+    src: config.toml.j2
+    dest: /etc/gitlab-runner/config.toml
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart GitLab Runner
+
+- name: Apply runner changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable GitLab Runner
+  ansible.builtin.service:
+    name: gitlab-runner
+    state: started
+    enabled: true

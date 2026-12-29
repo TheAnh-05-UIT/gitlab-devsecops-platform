@@ -1,0 +1,122 @@
+# Project này chỉ để test runner. Nguồn: gitlab/smoke-test trong repo hạ tầng,
+# scripts/gitlab-setup.py đưa lên qua MR.
+stages: [check, image, deploy]
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "api"
+
+.environment-checks: &environment-checks
+  - nslookup gitlab.devsecops.internal | grep -q 10.20.10
+  - nslookup test.apps.devsecops.internal | grep -q 10.20.30.10
+  - nslookup github.com > /dev/null
+  - test ! -S /var/run/docker.sock
+  - test ! -e /etc/gitlab-runner
+  # Không lấy được danh tính AWS từ trong container.
+  - "! wget -q -T 3 -O - http://169.254.169.254/latest/meta-data/"
+  # Không privileged: không mount được filesystem.
+  - "! mount -t tmpfs none /mnt 2>/dev/null"
+  - test ! -e /cache/from-other-job
+  - mkdir -p /cache && touch /cache/from-other-job
+
+check-mr:
+  stage: check
+  tags: [build-mr]
+  rules:
+    - if: $CI_COMMIT_REF_PROTECTED != "true" && $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - *environment-checks
+    - test -z "$PROTECTED_CHECK"
+    - echo "MR_CANNOT_READ_PROTECTED_VARIABLE"
+
+check-protected:
+  stage: check
+  tags: [build-protected]
+  rules:
+    - if: $CI_COMMIT_REF_PROTECTED == "true"
+  script:
+    - *environment-checks
+    - test "$PROTECTED_CHECK" = only-on-protected-refs
+
+.image:
+  stage: image
+  image:
+    name: moby/buildkit:v0.35.2-rootless
+    entrypoint: [""]
+  variables:
+    # Thêm CA nội bộ bên cạnh các CA công cộng, cho cả buildctl và buildkitd.
+    SSL_CERT_DIR: /etc/ssl/certs:/etc/devsecops
+  script:
+    - mkdir -p ~/.docker
+    - |
+      printf '{"auths":{"%s":{"username":"%s","password":"%s"}}}' \
+        "$CI_REGISTRY" "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" > ~/.docker/config.json
+    - >
+      buildctl-daemonless.sh build --progress=plain --frontend dockerfile.v0
+      --local context=. --local dockerfile=.
+      --output "type=image,name=$IMAGE,push=true"
+
+image-mr:
+  extends: .image
+  tags: [image-mr]
+  variables:
+    IMAGE: $CI_REGISTRY_IMAGE/mr:$CI_COMMIT_SHA
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+image-protected:
+  extends: .image
+  tags: [image-protected]
+  variables:
+    IMAGE: $CI_REGISTRY_IMAGE/main:latest
+  rules:
+    - if: $CI_COMMIT_REF_PROTECTED == "true"
+
+# Nhánh thường cố dùng Deploy Runner. Chỉ chạy khi make verify yêu cầu, và phải kẹt
+# ở pending vì runner đó là protected.
+steal-deploy-runner:
+  stage: deploy
+  needs: []
+  tags: [deploy]
+  rules:
+    - if: $TRY_DEPLOY_RUNNER == "1" && $CI_COMMIT_REF_PROTECTED != "true"
+  script:
+    - echo "KHÔNG ĐƯỢC CHẠY TỚI ĐÂY"
+
+steal-protected-builder:
+  extends: steal-deploy-runner
+  tags: [build-protected]
+
+deploy-permissions:
+  stage: deploy
+  needs: []
+  tags: [deploy]
+  rules:
+    - if: $CI_COMMIT_REF_PROTECTED == "true"
+  script:
+    - |
+      expect() {
+        want="$1"; shift
+        got="$(kubectl auth can-i "$@" 2>/dev/null || true)"
+        echo "$want $got: kubectl $*"
+        test "$got" = "$want"
+      }
+      for namespace in staging production; do
+        expect yes create deployments -n $namespace
+        expect yes create secrets -n $namespace
+        expect no create networkpolicies -n $namespace
+        expect no create rolebindings -n $namespace
+        expect no create pods/exec -n $namespace
+      done
+      for namespace in default kube-system deploy-runner; do
+        expect no get secrets -n $namespace
+        expect no create deployments -n $namespace
+      done
+      expect no create namespaces
+      expect no create clusterrolebindings
+      expect no get nodes
+    # Thử thật một lần, không chỉ hỏi can-i.
+    - "! kubectl get secrets -n kube-system"
+    - kubectl get deployments -n staging

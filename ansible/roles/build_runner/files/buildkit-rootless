@@ -1,0 +1,8 @@
+# BuildKit rootless cần tạo user namespace, thứ mà Ubuntu 24.04 chặn với tiến trình
+# không có profile. Cho phép riêng container dùng profile này thay vì tắt chặn cả máy.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile buildkit-rootless flags=(unconfined) {
+  userns,
+}

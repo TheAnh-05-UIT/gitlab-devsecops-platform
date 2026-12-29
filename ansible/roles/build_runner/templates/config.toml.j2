@@ -1,0 +1,38 @@
+# {{ ansible_managed }}
+concurrent = 2
+check_interval = 3
+
+{% for runner in build_runner_runners %}
+[[runners]]
+  name = "{{ runner.name }}"
+  url = "https://gitlab.{{ build_runner_domain }}"
+  token = "{{ lookup('ansible.builtin.ini', 'RUNNER_TOKEN_' + (runner.name | upper | replace('-', '_')), type='properties', file=build_runner_config_dir + '/gitlab-tokens.env') }}"
+  executor = "docker"
+  tls-ca-file = "/etc/ssl/certs/ca-certificates.crt"
+{% if runner.image %}
+  # Không tạo được /proc riêng khi không privileged. Bước build thấy tiến trình của
+  # chính container job, và container đó bị xóa ngay sau job.
+  environment = ["BUILDKITD_FLAGS=--oci-worker-no-process-sandbox"]
+{% endif %}
+  [runners.feature_flags]
+    # Mỗi job một mạng riêng: thấy service của mình, không thấy job khác.
+    FF_NETWORK_PER_BUILD = true
+  [runners.docker]
+    image = "alpine:3.25.1"
+    privileged = false
+    disable_cache = true
+    volumes = [
+      "/usr/local/share/ca-certificates/devsecops-internal-root-ca.crt:/etc/devsecops/root-ca.crt:ro",
+{% if runner.image %}
+      "/etc/buildkitd.toml:/home/user/.config/buildkit/buildkitd.toml:ro",
+{% endif %}
+    ]
+    pull_policy = ["if-not-present"]
+    memory = "2g"
+    allowed_privileged_images = []
+{% if runner.image %}
+    allowed_images = ["moby/buildkit:*-rootless"]
+    allowed_services = [""]
+    security_opt = ["seccomp=unconfined", "apparmor=buildkit-rootless"]
+{% endif %}
+{% endfor %}
