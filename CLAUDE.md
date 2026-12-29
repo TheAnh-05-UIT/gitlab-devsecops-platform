@@ -64,6 +64,8 @@ Chỉ làm bước hiện tại. Không tạo role hay thư mục rỗng cho bư
 
 - Kiểm tại máy: `terraform fmt -check -recursive`, `terraform validate`,
   `ansible-lint`, `gitleaks git`
+- ansible-lint cài riêng bằng pipx nên cần `ANSIBLE_COLLECTIONS_PATH`: xem hàm
+  `lint` trong `scripts/verify.sh`
 - `make plan`: xem thay đổi
 - `make inventory`, `make configure`: sinh inventory, chạy Ansible
 - `make verify`: nghiệm thu, in PASS hoặc FAIL từng mục
