@@ -1,0 +1,10 @@
+[Unit]
+Description=Encrypted production database backup
+Wants=network-online.target
+After=network-online.target postgresql@17-main.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/db-backup/env
+ExecStart=/usr/local/sbin/db-backup dump
+TimeoutStartSec=30min

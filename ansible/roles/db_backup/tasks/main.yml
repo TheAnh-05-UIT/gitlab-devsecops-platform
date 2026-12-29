@@ -1,0 +1,69 @@
+---
+- name: Install packages
+  ansible.builtin.apt:
+    name: age
+    state: present
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: /etc/db-backup
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install the public encryption key
+  ansible.builtin.copy:
+    src: "{{ db_backup_config_dir }}/backup-age.pub"
+    dest: /etc/db-backup/backup-age.pub
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the write-only upload token
+  ansible.builtin.copy:
+    dest: /etc/db-backup/token
+    content: "Deploy-Token: {{ lookup('ansible.builtin.ini', 'DB_BACKUP_WRITE_TOKEN', type='properties', file=db_backup_config_dir + '/gitlab-tokens.env') }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Configure the backup
+  ansible.builtin.copy:
+    dest: /etc/db-backup/env
+    content: |
+      DATABASE={{ db_backup_database }}
+      PACKAGES_URL=https://gitlab.{{ db_backup_domain }}/api/v4/projects/platform%2Fdb-backup/packages/generic/production-db
+      TOKEN_FILE=/etc/db-backup/token
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the backup script
+  ansible.builtin.copy:
+    src: db-backup
+    dest: /usr/local/sbin/db-backup
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the systemd units
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [db-backup.service, db-backup.timer, db-backup-send.service, db-backup-send.timer]
+  notify: Reload systemd
+
+- name: Apply unit changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: [db-backup.timer, db-backup-send.timer]

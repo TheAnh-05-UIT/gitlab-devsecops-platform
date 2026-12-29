@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Chuyển backup database từ Package Registry lên S3.
+
+    db-backup-relay                      chuyển các bản mới
+    db-backup-relay verify <khóa> <sum>  tải một object từ S3 về và so SHA-256
+
+Bản trên GitLab chỉ bị dọn sau khi S3 đã xác nhận, và luôn giữ 3 bản mới nhất.
+"""
+
+import datetime
+import fcntl
+import hashlib
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+import urllib.request
+
+API = os.environ["GITLAB_API"]
+BUCKET = os.environ["BACKUP_BUCKET"]
+TOKEN = pathlib.Path(os.environ["TOKEN_FILE"])
+STATE = pathlib.Path("/var/lib/db-backup-relay")
+PREFIX = "production-db"
+KEEP = 3
+
+
+def gitlab(method, path):
+    call = urllib.request.Request(API + path, method=method, headers={"PRIVATE-TOKEN": TOKEN.read_text().strip()})
+    with urllib.request.urlopen(call, timeout=300) as response:
+        return response.read()
+
+
+def s3_copy(source, target):
+    subprocess.run(["aws", "s3", "cp", "--only-show-errors", str(source), str(target)], check=True)
+
+
+def sha256(path):
+    with open(path, "rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def verify(key, expected):
+    """Tải lại từ S3, không tin vào mã trả về của lệnh tải lên."""
+    with tempfile.TemporaryDirectory(dir=STATE) as folder:
+        copy = pathlib.Path(folder, "copy")
+        s3_copy(f"s3://{BUCKET}/{key}", copy)
+        actual = sha256(copy)
+    if actual != expected:
+        raise SystemExit(f"SAI CHECKSUM: {key} là {actual[:12]}, cần {expected[:12]}")
+    print(f"Đã kiểm {key}")
+
+
+def relay(identifier):
+    with tempfile.TemporaryDirectory(dir=STATE) as folder:
+        file = pathlib.Path(folder, "dump")
+        base = f"/packages/generic/{PREFIX}/{identifier}/{identifier}"
+        expected = gitlab("GET", f"{base}.sha256").decode().strip()
+        file.write_bytes(gitlab("GET", f"{base}.dump.age"))
+        if sha256(file) != expected:
+            raise SystemExit(f"SAI CHECKSUM: {identifier} trên GitLab không khớp checksum từ k3s-1")
+        key = f"{PREFIX}/{identifier}.dump.age"
+        s3_copy(file, f"s3://{BUCKET}/{key}")
+        verify(key, expected)
+        manifest = {"id": identifier, "sha256": expected, "bytes": file.stat().st_size,
+                    "verified_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+        # Có manifest nghĩa là bản này đã được kiểm.
+        manifest_file = pathlib.Path(folder, "manifest.json")
+        manifest_file.write_text(json.dumps(manifest))
+        s3_copy(manifest_file, f"s3://{BUCKET}/{PREFIX}/{identifier}.json")
+    (STATE / "done" / identifier).touch()
+    latest = STATE / "last-success.json"
+    if not latest.exists() or json.loads(latest.read_text())["id"] < identifier:
+        latest.write_text(json.dumps(manifest))
+    print(f"Đã chuyển {identifier}")
+
+
+def main():
+    lock = open(STATE / "lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    (STATE / "done").mkdir(exist_ok=True)
+    packages = json.loads(gitlab("GET", f"/packages?package_name={PREFIX}&order_by=version&sort=desc&per_page=100"))
+    packages = [p for p in packages if p["name"] == PREFIX and re.fullmatch(r"\d{8}T\d{6}Z", p["version"])]
+    packages.sort(key=lambda p: p["version"], reverse=True)
+    for package in reversed(packages):
+        files = {f["file_name"] for f in json.loads(gitlab("GET", f"/packages/{package['id']}/package_files"))}
+        # Chưa có checksum nghĩa là k3s-1 chưa gửi xong.
+        if not (STATE / "done" / package["version"]).exists() and f"{package['version']}.sha256" in files:
+            relay(package["version"])
+    for package in packages[KEEP:]:
+        if (STATE / "done" / package["version"]).exists():
+            gitlab("DELETE", f"/packages/{package['id']}")
+            print(f"Đã dọn {package['version']} trên GitLab")
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    if sys.argv[1:2] == ["verify"]:
+        verify(*sys.argv[2:4])
+    else:
+        main()

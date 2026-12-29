@@ -1,0 +1,23 @@
+---
+# Những phần cần token do GitLab cấp, nên chạy sau scripts/gitlab-setup.py.
+- name: Configure the build runner
+  hosts: build-runner
+  become: true
+  gather_facts: false
+  roles:
+    - role: build_runner
+
+- name: Configure the backup relay on GitLab
+  hosts: gitlab
+  become: true
+  gather_facts: false
+  roles:
+    - role: db_backup_relay
+
+- name: Configure the deploy runner and database backup
+  hosts: k3s-1
+  become: true
+  gather_facts: false
+  roles:
+    - role: deploy_runner
+    - role: db_backup

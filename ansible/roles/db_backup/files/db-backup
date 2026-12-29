@@ -1,0 +1,66 @@
+#!/bin/bash
+# Sao lưu database production.
+#   db-backup dump   dump, mã hóa, xếp vào hàng đợi, rồi gửi
+#   db-backup send   chỉ gửi những bản chưa gửi được
+# Bản đã gửi có file .sent đi kèm. Chỉ giữ 3 bản đã gửi gần nhất; bản chưa gửi không
+# bao giờ bị xóa. Máy này chỉ có khóa công khai nên không tự mở lại được.
+set -euo pipefail
+umask 077
+
+: "${DATABASE:?}" "${PACKAGES_URL:?}" "${TOKEN_FILE:?}"
+folder=/var/lib/db-backup
+key=/etc/db-backup/backup-age.pub
+mkdir -p "$folder"
+
+exec 9>"$folder/lock"
+flock -w 120 9 || { echo "Đang có một lần chạy khác"; exit 1; }
+
+dump() {
+  local id partial
+  id="$(date -u +%Y%m%dT%H%M%SZ)"
+  partial="$folder/$id.partial"
+  # pipefail: pg_dump hỏng thì không có file nào được đưa vào hàng đợi.
+  if ! runuser -u postgres -- pg_dump --format=custom "$DATABASE" | age -R "$key" -o "$partial"; then
+    rm -f "$partial"
+    echo "Dump hỏng" >&2
+    exit 1
+  fi
+  mv "$partial" "$folder/$id.dump.age"
+  echo "Đã tạo $id"
+}
+
+# put <file> <tên trên GitLab>: token đọc từ file nên không hiện trong danh sách tiến trình.
+put() {
+  curl -fsS --max-time 300 --header "@$TOKEN_FILE" --upload-file "$1" "$PACKAGES_URL/$2" >/dev/null
+}
+
+send() {
+  local file id failed=0
+  for file in "$folder"/*.dump.age; do
+    [[ -e "$file" && ! -e "$file.sent" ]] || continue
+    id="$(basename "$file" .dump.age)"
+    sha256sum <"$file" | cut -d' ' -f1 >"$folder/sum.tmp"
+    # Checksum gửi sau cùng: có checksum nghĩa là bản dump đã lên đủ.
+    if put "$file" "$id/$id.dump.age" && put "$folder/sum.tmp" "$id/$id.sha256"; then
+      touch "$file.sent"
+      echo "Đã gửi $id"
+    else
+      echo "Chưa gửi được $id, giữ lại để gửi bù" >&2
+      failed=1
+    fi
+  done
+  rm -f "$folder/sum.tmp"
+  return "$failed"
+}
+
+clean() {
+  local sent
+  mapfile -t sent < <(find "$folder" -name '*.dump.age.sent' | sort -r | tail -n +4)
+  for file in "${sent[@]}"; do rm -f "${file%.sent}" "$file"; done
+}
+
+case "${1:-}" in
+  dump) dump; send; clean ;;
+  send) send; clean ;;
+  *) echo "Dùng: db-backup dump|send" >&2; exit 2 ;;
+esac

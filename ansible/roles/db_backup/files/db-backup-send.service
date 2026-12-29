@@ -1,0 +1,10 @@
+[Unit]
+Description=Send production database backups that are still queued
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/db-backup/env
+ExecStart=/usr/local/sbin/db-backup send
+TimeoutStartSec=30min

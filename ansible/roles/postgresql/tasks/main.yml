@@ -1,0 +1,128 @@
+---
+# Thư mục dữ liệu là điểm mount của đĩa riêng. Chưa mount mà cài thì dữ liệu production
+# rơi vào đĩa hệ điều hành.
+- name: Check that the data disk is mounted
+  ansible.builtin.command: mountpoint /var/lib/postgresql
+  changed_when: false
+
+- name: Add the PostgreSQL package repository
+  ansible.builtin.deb822_repository:
+    name: pgdg
+    uris: https://apt.postgresql.org/pub/repos/apt
+    suites: noble-pgdg
+    components: main
+    architectures: amd64
+    signed_by: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+  register: postgresql_repository
+
+- name: Install PostgreSQL
+  ansible.builtin.apt:
+    name:
+      - "postgresql-{{ postgresql_version }}={{ postgresql_package }}"
+      - "postgresql-client-{{ postgresql_version }}={{ postgresql_package }}"
+      - python3-psycopg2
+    state: present
+    update_cache: "{{ postgresql_repository is changed }}"
+    allow_change_held_packages: true
+
+- name: Hold the PostgreSQL version
+  ansible.builtin.dpkg_selections:
+    name: "postgresql-{{ postgresql_version }}"
+    selection: hold
+
+- name: Configure PostgreSQL
+  ansible.builtin.copy:
+    dest: "/etc/postgresql/{{ postgresql_version }}/main/conf.d/platform.conf"
+    content: |
+      # Do Ansible quản lý, role postgresql.
+      listen_addresses = 'localhost,{{ postgresql_address }}'
+      password_encryption = scram-sha-256
+      ssl = on
+      max_connections = 50
+      # VM còn chạy K3s nên chỉ dùng một phần RAM.
+      shared_buffers = 256MB
+      log_connections = on
+    owner: postgres
+    group: postgres
+    mode: "0644"
+  notify: Restart PostgreSQL
+
+# Chỉ một user, một database, từ pod, bắt buộc TLS. Không có quyền từ xa cho postgres.
+- name: Configure client authentication
+  ansible.builtin.copy:
+    dest: "/etc/postgresql/{{ postgresql_version }}/main/pg_hba.conf"
+    content: |
+      # Do Ansible quản lý, role postgresql.
+      local   all  postgres  peer
+      hostssl {{ postgresql_database }}  {{ postgresql_user }}  {{ postgresql_pod_cidr }}  scram-sha-256
+    owner: postgres
+    group: postgres
+    mode: "0640"
+  notify: Restart PostgreSQL
+
+# Không có đĩa thì không được khởi động với thư mục trống. Mạng phải có IP riêng trước.
+- name: Create the unit override directory
+  ansible.builtin.file:
+    path: "/etc/systemd/system/postgresql@{{ postgresql_version }}-main.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Require the data disk and the network before starting
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/postgresql@{{ postgresql_version }}-main.service.d/platform.conf"
+    content: |
+      [Unit]
+      RequiresMountsFor=/var/lib/postgresql
+      Wants=network-online.target
+      After=network-online.target
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart PostgreSQL
+
+- name: Apply PostgreSQL changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: Create the application user
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: "{{ postgresql_user }}"
+    password: "{{ lookup('ansible.builtin.ini', 'PRODUCTION_DB_PASSWORD', type='properties', file=postgresql_config_dir + '/generated.env') }}"
+    role_attr_flags: NOSUPERUSER,NOCREATEDB,NOCREATEROLE
+  no_log: true
+
+- name: Create the application database
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_db:
+    name: "{{ postgresql_database }}"
+    owner: "{{ postgresql_user }}"
+
+- name: Remove public access to the application database
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_privs:
+    login_db: "{{ postgresql_database }}"
+    type: database
+    roles: PUBLIC
+    privs: ALL
+    state: absent
+
+- name: Give production pods the connection string
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ postgresql_secret | to_json }}"
+  vars:
+    postgresql_password: "{{ lookup('ansible.builtin.ini', 'PRODUCTION_DB_PASSWORD', type='properties', file=postgresql_config_dir + '/generated.env') }}"
+    postgresql_secret:
+      apiVersion: v1
+      kind: Secret
+      metadata: { name: event-registration-production-db, namespace: production }
+      stringData:
+        DATABASE_URL: "postgresql://{{ postgresql_user }}:{{ postgresql_password }}@{{ postgresql_address }}:5432/{{ postgresql_database }}?sslmode=require"
+  register: postgresql_secret_result
+  changed_when: "' unchanged' not in postgresql_secret_result.stdout"
+  no_log: true

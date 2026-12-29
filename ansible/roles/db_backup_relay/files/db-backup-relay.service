@@ -1,0 +1,12 @@
+[Unit]
+Description=Copy production database backups from GitLab to S3
+Wants=network-online.target
+After=network-online.target gitlab-runsvdir.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/db-backup-relay/env
+StateDirectory=db-backup-relay
+StateDirectoryMode=0700
+ExecStart=/usr/local/sbin/db-backup-relay
+TimeoutStartSec=30min

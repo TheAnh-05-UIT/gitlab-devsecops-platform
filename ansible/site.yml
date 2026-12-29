@@ -18,3 +18,26 @@
     - role: internal_ca
     - role: data_disk
       when: data_disk_volume_id is not none
+
+- name: Configure GitLab
+  hosts: gitlab
+  become: true
+  gather_facts: false
+  roles:
+    - role: gitlab
+    - role: gitlab_backup
+
+- name: Configure the build VM
+  hosts: build-runner
+  become: true
+  gather_facts: false
+  roles:
+    - role: docker
+
+- name: Configure K3s and the production database
+  hosts: k3s-1
+  become: true
+  gather_facts: false
+  roles:
+    - role: k3s
+    - role: postgresql

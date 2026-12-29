@@ -1,0 +1,56 @@
+---
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: /etc/db-backup-relay
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install the relay token
+  ansible.builtin.copy:
+    dest: /etc/db-backup-relay/token
+    content: "{{ lookup('ansible.builtin.ini', 'DB_BACKUP_RELAY_TOKEN', type='properties', file=db_backup_relay_config_dir + '/gitlab-tokens.env') }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Configure the relay
+  ansible.builtin.copy:
+    dest: /etc/db-backup-relay/env
+    content: |
+      GITLAB_API=https://gitlab.{{ db_backup_relay_domain }}/api/v4/projects/platform%2Fdb-backup
+      BACKUP_BUCKET={{ gitlab_backup_bucket }}
+      TOKEN_FILE=/etc/db-backup-relay/token
+      AWS_DEFAULT_REGION=us-east-1
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the relay script
+  ansible.builtin.copy:
+    src: db-backup-relay
+    dest: /usr/local/sbin/db-backup-relay
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the systemd units
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [db-backup-relay.service, db-backup-relay.timer]
+  notify: Reload systemd
+
+- name: Apply unit changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the timer
+  ansible.builtin.systemd_service:
+    name: db-backup-relay.timer
+    state: started
+    enabled: true

@@ -1,0 +1,4 @@
+---
+db_backup_database: event_registration
+db_backup_domain: "{{ internal_dns_domain }}"
+db_backup_config_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/gitlab-devsecops-platform"

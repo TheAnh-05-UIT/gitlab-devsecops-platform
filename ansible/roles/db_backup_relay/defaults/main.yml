@@ -1,0 +1,3 @@
+---
+db_backup_relay_domain: "{{ internal_dns_domain }}"
+db_backup_relay_config_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/gitlab-devsecops-platform"

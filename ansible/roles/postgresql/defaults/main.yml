@@ -1,0 +1,9 @@
+---
+postgresql_version: "17"
+postgresql_package: 17.12-1.pgdg24.04+1
+postgresql_database: event_registration
+postgresql_user: event_registration
+postgresql_address: "{{ internal_dns_address }}"
+# Dải IP mặc định của pod trong K3s.
+postgresql_pod_cidr: 10.42.0.0/16
+postgresql_config_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/gitlab-devsecops-platform"

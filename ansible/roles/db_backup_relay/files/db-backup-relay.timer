@@ -1,0 +1,9 @@
+[Unit]
+Description=Copy new production database backups to S3
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target
