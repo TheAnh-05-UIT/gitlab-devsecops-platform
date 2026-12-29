@@ -26,3 +26,8 @@ output "aws" {
     region  = var.region
   }
 }
+
+output "ssh_private_key_path" {
+  description = "Path only, derived from the public key path. The key itself is never read by Terraform."
+  value       = trimsuffix(var.ssh_public_key_path, ".pub")
+}

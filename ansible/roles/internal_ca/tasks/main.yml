@@ -1,0 +1,12 @@
+---
+- name: Install the root certificate
+  ansible.builtin.copy:
+    src: "{{ internal_ca_cert_path }}"
+    dest: /usr/local/share/ca-certificates/devsecops-internal-root-ca.crt
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Update the CA trust store
+
+- name: Apply the trust store change now
+  ansible.builtin.meta: flush_handlers

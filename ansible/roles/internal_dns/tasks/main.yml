@@ -1,0 +1,60 @@
+---
+# Ghi cấu hình trước khi cài: mặc định dnsmasq nghe trên mọi địa chỉ và sẽ tranh
+# cổng 53 với systemd-resolved ngay khi gói được cài.
+- name: Create the dnsmasq configuration directory
+  ansible.builtin.file:
+    path: /etc/dnsmasq.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure dnsmasq
+  ansible.builtin.template:
+    src: dnsmasq.conf.j2
+    dest: /etc/dnsmasq.d/devsecops.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart dnsmasq
+
+- name: Install dnsmasq
+  ansible.builtin.apt:
+    name: dnsmasq
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# Không để script của gói đăng ký 127.0.0.1 làm DNS cho cả hệ thống.
+- name: Keep dnsmasq from registering itself as the system resolver
+  ansible.builtin.lineinfile:
+    path: /etc/default/dnsmasq
+    regexp: '^#?DNSMASQ_EXCEPT='
+    line: DNSMASQ_EXCEPT="lo"
+  notify: Restart dnsmasq
+
+- name: Enable dnsmasq
+  ansible.builtin.service:
+    name: dnsmasq
+    state: started
+    enabled: true
+
+- name: Create the systemd-resolved drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Send internal names to dnsmasq
+  ansible.builtin.template:
+    src: resolved.conf.j2
+    dest: /etc/systemd/resolved.conf.d/devsecops.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart systemd-resolved
+
+- name: Apply the DNS changes now
+  ansible.builtin.meta: flush_handlers

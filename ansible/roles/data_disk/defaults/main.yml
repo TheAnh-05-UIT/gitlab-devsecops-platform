@@ -1,0 +1,5 @@
+---
+# EBS volume ID, lấy từ inventory sinh ra. null nghĩa là VM không có đĩa dữ liệu.
+data_disk_volume_id: null
+# Đặt trong host_vars.
+data_disk_mount_point: ""

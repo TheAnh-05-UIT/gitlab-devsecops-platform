@@ -1,0 +1,3 @@
+---
+# Root certificate trên máy điều khiển. Không bao giờ trỏ vào khóa riêng.
+internal_ca_cert_path: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/gitlab-devsecops-platform/ca/root-ca.crt"

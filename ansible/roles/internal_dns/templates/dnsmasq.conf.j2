@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+# Chỉ phục vụ chính VM này; cổng 53 không mở trong security group.
+listen-address=127.0.0.1,{{ internal_dns_address }}
+bind-dynamic
+no-hosts
+no-resolv
+server={{ internal_dns_upstream }}
+
+# Tên nội bộ không khai báo thì trả NXDOMAIN, không hỏi ra ngoài.
+local=/{{ internal_dns_domain }}/
+{% for name, ip in internal_dns_records | dictsort %}
+{% if name.startswith('*.') %}
+address=/{{ name[2:] }}.{{ internal_dns_domain }}/{{ ip }}
+{% else %}
+host-record={{ name }}.{{ internal_dns_domain }},{{ ip }}
+{% endif %}
+{% endfor %}

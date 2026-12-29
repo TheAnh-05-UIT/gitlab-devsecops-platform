@@ -1,0 +1,50 @@
+---
+- name: Check the role inputs
+  ansible.builtin.assert:
+    that:
+      - data_disk_volume_id is match('^vol-[0-9a-f]+$')
+      - data_disk_mount_point is match('^/.+')
+
+# AWS ghi volume ID (bỏ dấu gạch) vào serial của đĩa NVMe, udev tạo link theo đó.
+- name: Derive the device path from the volume ID
+  ansible.builtin.set_fact:
+    data_disk_device: "/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_{{ data_disk_volume_id | replace('-', '') }}"
+
+- name: Wait for the disk to appear
+  ansible.builtin.wait_for:
+    path: "{{ data_disk_device }}"
+    timeout: 60
+
+- name: List partitions on the disk
+  ansible.builtin.command:
+    argv: [lsblk, --noheadings, --raw, --output, TYPE, "{{ data_disk_device }}"]
+  register: data_disk_lsblk
+  changed_when: false
+
+- name: Refuse a disk that is partitioned
+  ansible.builtin.assert:
+    that: data_disk_lsblk.stdout_lines == ['disk']
+    fail_msg: "{{ data_disk_device }} has partitions, not touching it."
+
+# force: false: đĩa đã có filesystem thì giữ nguyên; khác loại thì báo lỗi.
+- name: Create a filesystem if the disk has none
+  community.general.filesystem:
+    dev: "{{ data_disk_device }}"
+    fstype: ext4
+    force: false
+
+- name: Read the filesystem UUID
+  ansible.builtin.command:
+    argv: [blkid, --probe, --match-tag, UUID, --output, value, "{{ data_disk_device }}"]
+  register: data_disk_uuid
+  changed_when: false
+  failed_when: data_disk_uuid.rc != 0 or data_disk_uuid.stdout | length == 0
+
+# nofail: thiếu đĩa thì VM vẫn khởi động và SSH vào được để sửa.
+- name: Mount the disk by UUID
+  ansible.posix.mount:
+    path: "{{ data_disk_mount_point }}"
+    src: "UUID={{ data_disk_uuid.stdout }}"
+    fstype: ext4
+    opts: defaults,nofail
+    state: mounted

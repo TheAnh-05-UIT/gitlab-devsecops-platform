@@ -1,0 +1,7 @@
+---
+# Ba biến đầu lấy từ inventory sinh ra.
+internal_dns_domain: ""
+internal_dns_records: {}
+internal_dns_address: ""
+# VPC Resolver, xử lý mọi tên ngoài internal_dns_domain.
+internal_dns_upstream: 169.254.169.253
