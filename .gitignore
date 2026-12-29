@@ -26,3 +26,6 @@ id_*
 .env
 .env.*
 .claude/settings.local.json
+secrets.env
+generated.env
+*:Zone.Identifier

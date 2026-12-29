@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Kiểm secrets.env mà không in giá trị.
+#   scripts/check-secrets.sh            chỉ kiểm có điền và đúng dạng
+#   scripts/check-secrets.sh --send     gửi thử một tin Telegram và một heartbeat
+#   scripts/check-secrets.sh --chat-id  in chat ID của người vừa nhắn cho bot
+set -uo pipefail
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib/secrets.sh"
+
+mode="${1:-}"
+case "$mode" in
+  "" | --send | --chat-id) ;;
+  *) echo "Dùng: $0 [--send|--chat-id]" >&2; exit 2 ;;
+esac
+
+if [[ ! -r "$user_secrets" ]]; then
+  echo "THIẾU  $user_secrets, xem secrets.env.example"
+  exit 1
+fi
+
+failures=0
+fail() { echo "THIẾU  $1"; failures=$((failures + 1)); }
+
+mode_bits="$(stat -c %a "$user_secrets")"
+if [[ "$mode_bits" == 600 ]]; then echo "OK     quyền file 0600"; else fail "quyền file là $mode_bits, cần 600"; fi
+
+# URL chứa token nên truyền qua stdin, tránh lộ trong danh sách tiến trình.
+fetch() { printf 'url = "%s"\n' "$1" | curl -sS --max-time 15 --config - "${@:2}" 2>/dev/null; }
+
+token="$(secret "$user_secrets" TELEGRAM_BOT_TOKEN)"
+api="https://api.telegram.org/bot$token"
+
+if [[ "$mode" == --chat-id ]]; then
+  chats="$(fetch "$api/getUpdates" |
+    jq -r '[.result[]? | (.message // .my_chat_member // empty) | .chat | "\(.id)  \(.title // .first_name // "")"] | unique[]' 2>/dev/null)"
+  if [[ -n "$chats" ]]; then
+    echo "$chats"
+    exit 0
+  fi
+  echo "Không thấy tin nào. Kiểm lại token, nhắn cho bot một tin rồi chạy lại." >&2
+  exit 1
+fi
+
+# check <TÊN> <regex>
+check() {
+  local value
+  value="$(secret "$user_secrets" "$1")"
+  if [[ -z "$value" ]]; then fail "$1 chưa điền"
+  elif [[ "$value" =~ $2 ]]; then echo "OK     $1 đúng dạng"
+  else fail "$1 sai dạng"; fi
+}
+check TELEGRAM_BOT_TOKEN '^[0-9]+:[A-Za-z0-9_-]{30,}$'
+check TELEGRAM_CHAT_ID '^-?[0-9]+$'
+check HEARTBEAT_URL_GITLAB '^https://[^[:space:]\"\\]+$'
+check HEARTBEAT_URL_PRODUCTION '^https://[^[:space:]\"\\]+$'
+
+first="$(secret "$user_secrets" HEARTBEAT_URL_GITLAB)"
+if [[ -n "$first" && "$first" == "$(secret "$user_secrets" HEARTBEAT_URL_PRODUCTION)" ]]; then
+  fail "hai HEARTBEAT_URL giống nhau, cần hai check riêng"
+fi
+
+if [[ "$mode" == --send && "$failures" -eq 0 ]]; then
+  reply="$(fetch "$api/sendMessage" --data-urlencode "chat_id=$(secret "$user_secrets" TELEGRAM_CHAT_ID)" \
+    --data-urlencode "text=gitlab-devsecops-platform: tin thử")"
+  if [[ "$(jq -r '.ok' <<<"$reply" 2>/dev/null)" == true ]]; then
+    echo "OK     đã gửi tin Telegram thử"
+  else
+    fail "Telegram từ chối: $(jq -r '.description // "không rõ"' <<<"$reply" 2>/dev/null || echo "không kết nối được")"
+  fi
+  for name in HEARTBEAT_URL_GITLAB HEARTBEAT_URL_PRODUCTION; do
+    if fetch "$(secret "$user_secrets" "$name")" --fail -o /dev/null; then
+      echo "OK     $name nhận tín hiệu"
+    else
+      fail "$name không trả lời thành công"
+    fi
+  done
+fi
+
+[[ "$failures" -eq 0 ]]
