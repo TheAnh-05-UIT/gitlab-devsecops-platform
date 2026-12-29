@@ -51,13 +51,11 @@ check() {
 }
 check TELEGRAM_BOT_TOKEN '^[0-9]+:[A-Za-z0-9_-]{30,}$'
 check TELEGRAM_CHAT_ID '^-?[0-9]+$'
-check HEARTBEAT_URL_GITLAB '^https://[^[:space:]\"\\]+$'
-check HEARTBEAT_URL_PRODUCTION '^https://[^[:space:]\"\\]+$'
+heartbeats=(HEARTBEAT_URL_GITLAB HEARTBEAT_URL_PRODUCTION HEARTBEAT_URL_DB_BACKUP)
+for name in "${heartbeats[@]}"; do check "$name" '^https://[^[:space:]\"\\]+$'; done
 
-first="$(secret "$user_secrets" HEARTBEAT_URL_GITLAB)"
-if [[ -n "$first" && "$first" == "$(secret "$user_secrets" HEARTBEAT_URL_PRODUCTION)" ]]; then
-  fail "hai HEARTBEAT_URL giống nhau, cần hai check riêng"
-fi
+repeated="$(for name in "${heartbeats[@]}"; do secret "$user_secrets" "$name"; done | grep . | sort | uniq -d)"
+[[ -z "$repeated" ]] || fail "có HEARTBEAT_URL giống nhau, mỗi tên cần một check riêng"
 
 if [[ "$mode" == --send && "$failures" -eq 0 ]]; then
   reply="$(fetch "$api/sendMessage" --data-urlencode "chat_id=$(secret "$user_secrets" TELEGRAM_CHAT_ID)" \
@@ -67,7 +65,7 @@ if [[ "$mode" == --send && "$failures" -eq 0 ]]; then
   else
     fail "Telegram từ chối: $(jq -r '.description // "không rõ"' <<<"$reply" 2>/dev/null || echo "không kết nối được")"
   fi
-  for name in HEARTBEAT_URL_GITLAB HEARTBEAT_URL_PRODUCTION; do
+  for name in "${heartbeats[@]}"; do
     if fetch "$(secret "$user_secrets" "$name")" --fail -o /dev/null; then
       echo "OK     $name nhận tín hiệu"
     else
