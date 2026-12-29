@@ -1,12 +1,16 @@
 {
   "permissions": {
-    "ask": ["Bash(git push *)"],
+    "allow": [
+      "Bash(make plan *)", "Bash(make apply *)", "Bash(make inventory *)",
+      "Bash(make configure *)", "Bash(make verify *)",
+      "Bash(make start *)", "Bash(make stop *)"
+    ],
     "deny": [
-      "Bash(terraform apply *)", "Bash(terraform destroy *)",
-      "Bash(terraform * apply *)", "Bash(terraform * destroy *)",
-      "Bash(make bootstrap *)", "Bash(make apply *)", "Bash(make destroy *)",
+      "Bash(terraform apply *)", "Bash(terraform * apply *)",
+      "Bash(terraform destroy *)", "Bash(terraform * destroy *)",
+      "Bash(make destroy *)", "Bash(git push --force *)",
       "Read(~/.aws/**)",
-      "Read(~/.config/gitlab-devsecops-platform/ca/**)",
+      "Read(~/.config/gitlab-devsecops-platform/**)",
       "Read(terraform.tfvars)", "Read(*.tfstate)"
     ]
   }

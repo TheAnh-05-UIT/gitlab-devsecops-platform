@@ -22,7 +22,7 @@ không thiết kế lại. Thấy vấn đề thì ghi ra và hỏi.
 
 ## Lộ trình
 
-1. Hạ tầng (đang làm, đề bài: docs/prompts/step-01.md)
+1. Hạ tầng
 2. GitLab
 3. K3s và runner
 4. Pipeline tới staging
@@ -31,26 +31,54 @@ không thiết kế lại. Thấy vấn đề thì ghi ra và hỏi.
 7. Khôi phục
 8. Review app
 
-Chỉ làm bước hiện tại. Không tạo role hay thư mục rỗng cho bước sau.
+Đề bài và điều kiện "Xong khi": docs/prompts/run-all.md (bước 1 thêm
+docs/prompts/step-01.md). Tóm tắt: docs/roadmap.md. Đang ở đâu: docs/status.md.
+
+Làm lần lượt từng bước. Không tạo role hay thư mục rỗng cho bước sau.
+
+Bắt đầu phiên mới: đọc file này, run-all.md và status.md, kiểm hiện trạng thật
+rồi làm tiếp từ chỗ dở.
 
 ## Môi trường
 
 - WSL Ubuntu, us-east-1, credentials tạm có session token, hết hạn theo phiên lab.
-- Không tạo IAM user, role, policy. Không gắn instance profile cho VM.
+- Không tạo IAM user, role, policy. Chỉ VM GitLab được gắn LabInstanceProfile (từ
+  bước 2, để backup ra S3).
 - Lab không cho tạo Route 53 zone. `enable_private_dns = false`, phân giải
   devsecops.internal bằng dnsmasq trên từng VM (role `internal_dns`).
 - Hạn mức 5 Elastic IP và 5 VPC, dùng chung với dự án khác. Không đụng tài
   nguyên không có tag Project của repo này.
 
-## Không được làm
+## Quyền
 
-- Không chạy: terraform apply, terraform destroy, make bootstrap, apply, start,
-  stop, destroy. Người dùng tự chạy ở terminal khác.
-- Không đọc: ~/.aws, terraform.tfvars, file state,
-  ~/.config/gitlab-devsecops-platform/ca.
-- Không commit secret, state, tfvars thật, private key, inventory sinh ra.
-- Không push khi chưa hỏi.
-- Không mở cổng ngoài bảng trong docs/network.md. Không bật ufw.
+Chế độ chạy liên tục theo docs/prompts/run-all.md, bắt đầu khi người dùng nhắn
+"BẮT ĐẦU". Khi đó không dừng hỏi: chọn phương án an toàn hơn, ghi quyết định vào
+docs/status.md rồi làm tiếp.
+
+Được tự làm, chỉ với tài nguyên có tag Project của repo này:
+
+- make plan, apply, inventory, configure, verify, start, stop.
+- SSH, reboot VM, dừng và bật dịch vụ để test.
+- Cấu hình GitLab, K3s, runner; tạo dữ liệu, user, project, MR để test.
+- Push nhánh main lên GitHub private, sau khi Gitleaks đạt.
+
+Không được, trong mọi trường hợp:
+
+- terraform destroy, make destroy; xóa VM, đĩa, bucket, backup.
+- Gọi terraform apply trực tiếp, hoặc lách luật deny trong .claude/settings.json.
+  `make apply` tự dừng nếu plan có xóa hoặc thay thế: tìm nguyên nhân, không sửa
+  scripts/check-plan.sh để đi qua.
+- make bootstrap, scripts/create-ca.sh, scripts/issue-cert.sh: người dùng tự chạy.
+- Mở cổng ngoài bảng trong docs/network.md, nới admin_cidr, bật ufw, tạo IAM, đưa
+  repo lên public, force push.
+- Đọc hoặc in secret: ~/.aws, terraform.tfvars, file state, mọi thứ trong
+  ~/.config/gitlab-devsecops-platform. Script tự nạp qua scripts/lib/secrets.sh,
+  không in ra log. Task Ansible chạm vào secret phải có no_log.
+- Commit secret, state, tfvars thật, private key, inventory sinh ra.
+- Đụng tài nguyên của dự án khác.
+- Bỏ test, nới điều kiện nghiệm thu, hoặc ghi số liệu không đo thật.
+
+Việc cần quyền bị cấm: ghi là CHỜ trong docs/status.md, không lách.
 
 ## Quy ước
 
@@ -66,6 +94,9 @@ Chỉ làm bước hiện tại. Không tạo role hay thư mục rỗng cho bư
   `ansible-lint`, `gitleaks git`
 - ansible-lint cài riêng bằng pipx nên cần `ANSIBLE_COLLECTIONS_PATH`: xem hàm
   `lint` trong `scripts/verify.sh`
-- `make plan`: xem thay đổi
+- `make plan`: xem thay đổi. `make apply`: plan ra file, chặn xóa và thay thế, rồi
+  apply đúng file đó, không hỏi
+- `scripts/tests/`: test cho script, chạy trong `make verify`
+- `scripts/check-secrets.sh`: kiểm secret đã điền chưa mà không in ra
 - `make inventory`, `make configure`: sinh inventory, chạy Ansible
 - `make verify`: nghiệm thu, in PASS hoặc FAIL từng mục
