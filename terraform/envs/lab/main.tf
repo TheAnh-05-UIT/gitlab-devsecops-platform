@@ -9,6 +9,8 @@ locals {
       root_disk_gb  = 30
       data_disk_gb  = 50
       elastic_ip    = true
+      # Quyền rất rộng, đã chấp nhận rủi ro: docs/aws-limits.md. Không gắn cho VM khác.
+      instance_profile = "LabInstanceProfile"
     }
     build-runner = {
       instance_type = var.instance_types.build_runner
@@ -89,6 +91,7 @@ module "vm" {
   root_disk_gb      = each.value.root_disk_gb
   data_disk_gb      = each.value.data_disk_gb
   elastic_ip        = each.value.elastic_ip
+  instance_profile  = try(each.value.instance_profile, null)
 }
 
 module "dns" {

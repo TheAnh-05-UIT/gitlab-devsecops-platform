@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Nghiệm thu bước 1, mục 1 đến 10. In PASS hoặc FAIL từng mục, có FAIL thì thoát 1.
+# Nghiệm thu mọi bước: bước 1 ở file này, bước sau ở scripts/verify/. In PASS hoặc FAIL từng mục, có FAIL thì thoát 1.
 set -uo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 lab="$repo/terraform/envs/lab"
-inventory="$repo/ansible/inventory/hosts.json"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/vm.sh"
+inventory="$vm_inventory"
 ca_cert="$HOME/.config/gitlab-devsecops-platform/ca/root-ca.crt"
 hosts=(gitlab build-runner k3s-1)
 failures=0
@@ -39,7 +40,8 @@ lint() {
   ANSIBLE_COLLECTIONS_PATH="$paths" ansible-lint --offline --nocolor --project-dir "$repo/ansible"
 }
 
-playbook() { cd "$repo/ansible" && ansible-playbook site.yml; }
+# make configure chạy playbook và các script cấu hình; tất cả phải báo không đổi gì.
+playbook() { make -C "$repo" configure; }
 
 # Chạy trên VM. Mỗi kết quả là một dòng: <khóa> <giá trị>.
 # shellcheck disable=SC2016
@@ -60,6 +62,14 @@ ca=/usr/local/share/ca-certificates/devsecops-internal-root-ca.crt
 if openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt "$ca" >/dev/null 2>&1; then
   echo "ca $(openssl x509 -in "$ca" -noout -fingerprint -sha256)"
 else echo "ca missing"; fi &
+imds=http://169.254.169.254/latest
+echo "imds_no_token $(curl -s -m 5 -o /dev/null -w "%{http_code}" $imds/meta-data/)" &
+echo "imds_token $(curl -s -m 5 -o /dev/null -w "%{http_code}" -H "X-aws-ec2-metadata-token: $(curl -s -m 5 -X PUT -H "X-aws-ec2-metadata-token-ttl-seconds: 60" $imds/api/token)" $imds/meta-data/)" &
+echo "clock $(chronyc -n tracking | grep -q "169.254.169.123" && echo synced)" &
+case $self in
+  gitlab) echo "disk $(findmnt -no FSTYPE /var/opt/gitlab)" ;;
+  k3s-1) echo "disk $(findmnt -no FSTYPE /var/lib/postgresql)" ;;
+esac
 case $self in
   build-runner)
     echo "gitlab_443 $(probe 10.20.10.10 443)" &
@@ -70,16 +80,18 @@ esac
 wait
 '
 
-on_vm() {
-  local host="$1" address user key
-  address="$(jq -r --arg h "$host" '.all.hosts[$h].ansible_host' "$inventory")"
-  user="$(jq -r '.all.vars.ansible_user' "$inventory")"
-  key="$(jq -r '.all.vars.ansible_ssh_private_key_file' "$inventory")"
-  # shellcheck disable=SC2029
-  ssh -o BatchMode=yes -o ConnectTimeout=10 -o IdentitiesOnly=yes \
-    -o StrictHostKeyChecking=accept-new \
-    -o UserKnownHostsFile="\"$repo/ansible/.known_hosts\"" \
-    -i "${key/#\~/$HOME}" "$user@$address" "bash -s -- $host" <<<"$remote"
+on_vm() { vm_ssh "$1" "bash -s -- $1" <<<"$remote"; }
+
+# Mỗi dòng kết quả: PASS nếu máy chủ từ chối, và chỉ còn nhận khóa công khai.
+denied_logins() {
+  local host="$1" address out
+  address="$(vm_address "$host")"
+  out="$(ssh -o BatchMode=yes -o ConnectTimeout=10 -o PubkeyAuthentication=no \
+    -o PreferredAuthentications=password,keyboard-interactive \
+    -o UserKnownHostsFile="\"$vm_known_hosts\"" "ubuntu@$address" true 2>&1)"
+  echo "password $([[ "$out" == *"Permission denied (publickey)"* ]] && echo denied || echo "$out")"
+  out="$(VM_USER=root vm_ssh "$host" true 2>&1)"
+  echo "root $([[ "$out" == *"Permission denied (publickey)"* ]] && echo denied || echo "$out")"
 }
 
 # value <vm> <khóa>
@@ -114,7 +126,10 @@ if [[ -f "$inventory" ]]; then
   # Playbook xong rồi mới đo mạng, để nó không restart DNS giữa lúc đang đo.
   run playbook playbook
   wait
-  for host in "${hosts[@]}"; do run "vm-$host" on_vm "$host"; done
+  for host in "${hosts[@]}"; do
+    run "vm-$host" on_vm "$host"
+    run "login-$host" denied_logins "$host"
+  done
 else
   echo "Chưa có inventory, hãy chạy make inventory." | tee "$work/playbook.log"
 fi
@@ -129,11 +144,11 @@ report 1 "$(rc bucket)" "bucket state đúng cấu hình" "$(log bucket)"
 
 report 2 "$(rc plan)" "terraform plan không có thay đổi" "$(log plan)"
 
-recap="$(sed -n '/^PLAY RECAP/,$p' "$work/playbook.log")"
-unchanged="$(grep -cE 'changed=0 +unreachable=0 +failed=0' <<<"$recap")"
+hosts_seen="$(grep -E ' ok=[0-9]+ +changed=' "$work/playbook.log" | awk '{print $1}' | sort -u | wc -l)"
+not_idempotent="$(grep -E 'changed=[1-9]|unreachable=[1-9]|failed=[1-9]' "$work/playbook.log")"
 idempotent=1
-[[ "$(rc playbook)" -eq 0 && "$unchanged" -eq ${#hosts[@]} ]] && idempotent=0
-report 3 "$idempotent" "chạy lại playbook, changed=0 trên cả 3 VM" "$(log playbook)"
+[[ "$(rc playbook)" -eq 0 && "$hosts_seen" -eq ${#hosts[@]} && -z "$not_idempotent" ]] && idempotent=0
+report 3 "$idempotent" "make configure chạy lại, changed=0 ở mọi VM và GitLab" "${not_idempotent:-$(log playbook)}"
 
 for host in "${hosts[@]}"; do
   expect 4 "$host" dns_gitlab "gitlab.devsecops.internal" 10.20.10.10
@@ -159,6 +174,20 @@ else
   report 9 1 "đọc root certificate tại máy" "$fingerprint"
 fi
 
+for host in "${hosts[@]}"; do
+  expect 11 "$host" imds_no_token "IMDS từ chối yêu cầu không có token" 401
+  expect 11 "$host" imds_token "IMDS trả lời khi có token" 200
+  expect 11 "$host" clock "giờ đồng bộ với Amazon Time Sync" synced
+  for kind in password root; do
+    got="$(awk -v k="$kind" '$1 == k { print $2 }' "$work/login-$host.log" 2>/dev/null)"
+    ok=1
+    [[ "$got" == denied ]] && ok=0
+    report 11 "$ok" "$host: SSH từ chối $kind" "$(log "login-$host")"
+  done
+done
+expect 11 gitlab disk "đĩa dữ liệu mount ở /var/opt/gitlab" ext4
+expect 11 k3s-1 disk "đĩa dữ liệu mount ở /var/lib/postgresql" ext4
+
 report 10 "$(rc gitleaks)" "gitleaks quét toàn bộ lịch sử" "$(log gitleaks)"
 
 for host in "${hosts[@]}"; do
@@ -167,7 +196,23 @@ for host in "${hosts[@]}"; do
   fi
 done
 
+# Từ bước 2, mỗi bước một file. Chạy lần lượt vì chúng dùng chung GitLab.
+pending=0
+for step in "$repo"/scripts/verify/step-*; do
+  [[ -x "$step" ]] || continue
+  "$step" 2>&1 | tee "$work/step.log"
+  status="${PIPESTATUS[0]}"
+  bad="$(grep -c '^FAIL' "$work/step.log")"
+  # Script chết mà không báo FAIL nào thì vẫn phải tính là hỏng.
+  if [[ "$status" -ne 0 && "$bad" -eq 0 ]]; then
+    report "?" 1 "$(basename "$step") dừng bất thường"
+  fi
+  failures=$((failures + bad))
+  pending=$((pending + $(grep -c '^CHỜ' "$work/step.log")))
+done
+
 echo
+[[ "$pending" -eq 0 ]] || echo "$pending mục CHỜ, không tính là đạt."
 if [[ "$failures" -eq 0 ]]; then
   echo "Kết quả: đạt toàn bộ."
 else

@@ -29,3 +29,5 @@ id_*
 secrets.env
 generated.env
 *:Zone.Identifier
+
+__pycache__/

@@ -8,6 +8,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/secrets.sh"
 # Bước nào cần thêm secret thì thêm tên vào đây.
 names=(
   GITLAB_ROOT_PASSWORD
+  GITLAB_ADMIN_TOKEN
+  PRODUCTION_DB_PASSWORD
 )
 
 if ! command -v age-keygen >/dev/null; then

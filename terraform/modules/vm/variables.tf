@@ -43,6 +43,12 @@ variable "key_name" {
   type        = string
 }
 
+variable "instance_profile" {
+  description = "IAM instance profile, or null for no AWS permissions."
+  type        = string
+  default     = null
+}
+
 variable "root_disk_gb" {
   description = "Root disk size."
   type        = number

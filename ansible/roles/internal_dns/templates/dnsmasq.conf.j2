@@ -10,6 +10,9 @@ server={{ internal_dns_upstream }}
 local=/{{ internal_dns_domain }}/
 {% for name, ip in internal_dns_records | dictsort %}
 {% if name.startswith('*.') %}
+# Dòng local làm truy vấn AAAA trả về rỗng thay vì NXDOMAIN; image Alpine (musl)
+# gặp NXDOMAIN ở AAAA là coi như tên không tồn tại.
+local=/{{ name[2:] }}.{{ internal_dns_domain }}/
 address=/{{ name[2:] }}.{{ internal_dns_domain }}/{{ ip }}
 {% else %}
 host-record={{ name }}.{{ internal_dns_domain }},{{ ip }}

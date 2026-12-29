@@ -6,7 +6,6 @@ MAKEFLAGS += --no-print-directory
 LAB       := terraform/envs/lab
 TF        := terraform -chdir=$(LAB)
 PLANFILE  := lab.tfplan
-PLAYBOOK  := cd ansible && ansible-playbook site.yml
 
 .PHONY: help bootstrap plan apply inventory configure verify stop start destroy
 
@@ -38,14 +37,18 @@ endef
 
 apply: | $(LAB)/terraform.tfvars $(LAB)/backend.hcl ## Tạo hoặc cập nhật hạ tầng, dừng nếu có xóa hay thay thế
 	$(call guarded_apply)
+	@scripts/ensure-bucket.sh backup >/dev/null
 
 inventory: ## Sinh inventory cho Ansible từ terraform output
 	@scripts/generate-inventory.sh
 
-configure: ## Chạy playbook baseline trên 3 VM
-	$(PLAYBOOK)
+configure: ## Cấu hình các VM bằng Ansible, rồi cấu hình bên trong GitLab
+	scripts/configure.sh site.yml
+	scripts/gitlab-setup.py
+	scripts/configure.sh integrations.yml
+	scripts/gitlab-sync.py smoke-test
 
-verify: ## Nghiệm thu mục 1 đến 10
+verify: ## Nghiệm thu mọi bước đã làm
 	@scripts/verify.sh
 
 stop: ## Tắt 3 VM để tiết kiệm, giữ đĩa và Elastic IP
@@ -58,9 +61,10 @@ stop: ## Tắt 3 VM để tiết kiệm, giữ đĩa và Elastic IP
 start: ## Bật 3 VM, cập nhật IP public và inventory
 	@eval "$$($(TF) output -json | jq -r '@sh "p=\(.aws.value.profile) r=\(.aws.value.region) ids=\([.vms.value[].instance_id] | join(" "))"')"; \
 	aws ec2 start-instances --profile "$$p" --region "$$r" --instance-ids $$ids --query 'StartingInstances[].[InstanceId,CurrentState.Name]' --output text; \
-	aws ec2 wait instance-status-ok --profile "$$p" --region "$$r" --instance-ids $$ids
+	aws ec2 wait instance-running --profile "$$p" --region "$$r" --instance-ids $$ids
 	$(call guarded_apply,-refresh-only)
 	@$(MAKE) inventory
+	@scripts/wait-ssh.sh
 
 destroy: ## Xóa hạ tầng và dữ liệu trên đĩa, giữ bucket state
 	$(TF) destroy

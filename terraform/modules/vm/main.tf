@@ -12,6 +12,7 @@ resource "aws_instance" "this" {
   private_ip             = var.private_ip
   vpc_security_group_ids = [var.security_group_id]
   key_name               = var.key_name
+  iam_instance_profile   = var.instance_profile
 
   metadata_options {
     http_endpoint               = "enabled"

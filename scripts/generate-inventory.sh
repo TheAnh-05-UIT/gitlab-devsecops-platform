@@ -18,11 +18,14 @@ if [[ -n "$missing" ]]; then
   exit 1
 fi
 
+backup_bucket="$("$repo/scripts/ensure-bucket.sh" --check backup 2>/dev/null)" ||
+  { echo "Chưa có bucket backup đúng cấu hình. Hãy chạy make apply." >&2; exit 1; }
+
 mkdir -p "$(dirname "$out")"
 tmp="$(mktemp "$out.XXXXXX")"
 trap 'rm -f "$tmp"' EXIT
 
-jq --arg known_hosts "$repo/ansible/.known_hosts" '
+jq --arg known_hosts "$repo/ansible/.known_hosts" --arg backup_bucket "$backup_bucket" '
   .dns.value as $dns
   | {
       all: {
@@ -30,6 +33,7 @@ jq --arg known_hosts "$repo/ansible/.known_hosts" '
           ansible_user: "ubuntu",
           ansible_ssh_private_key_file: .ssh_private_key_path.value,
           ansible_ssh_common_args: "-o UserKnownHostsFile=\"\($known_hosts)\" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes",
+          gitlab_backup_bucket: $backup_bucket,
           internal_dns_domain: $dns.domain,
           internal_dns_records: $dns.records,
           internal_dns_private_zone: $dns.private_zone

@@ -80,6 +80,8 @@ mkdir -p "$work/bin" "$work/repo/terraform/envs/lab" "$work/repo/scripts"
 cp "$repo/Makefile" "$work/repo/"
 cp "$repo/scripts/check-plan.sh" "$work/repo/scripts/"
 printf '#!/bin/sh\n' >"$work/repo/scripts/generate-inventory.sh"
+printf '#!/bin/sh\n' >"$work/repo/scripts/ensure-bucket.sh"
+printf '#!/bin/sh\n' >"$work/repo/scripts/wait-ssh.sh"
 printf '#!/bin/sh\n' >"$work/bin/aws"
 touch "$work/repo/terraform/envs/lab/"{terraform.tfvars,backend.hcl}
 cat >"$work/bin/terraform" <<'EOF'
