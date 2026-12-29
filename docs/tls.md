@@ -8,7 +8,21 @@
 | `root-ca.crt` | Ansible đưa lên 3 VM; bạn cài vào Windows và WSL |
 
 CA có name constraints: chỉ ký được tên thuộc `devsecops.internal`, không ký được
-IP. Vì vậy chứng chỉ sau này phải dùng tên miền. Bước này chưa cấp chứng chỉ nào.
+IP. Vì vậy chứng chỉ phải dùng tên miền.
+
+## Cấp chứng chỉ máy chủ
+
+`scripts/issue-cert.sh` hỏi mật khẩu CA một lần, rồi cấp vào
+`~/.config/gitlab-devsecops-platform/certs/`:
+
+| File | Tên miền |
+|---|---|
+| `gitlab.crt`, `gitlab.key` | gitlab.devsecops.internal |
+| `registry.crt`, `registry.key` | registry.devsecops.internal |
+| `apps.crt`, `apps.key` | *.apps.devsecops.internal |
+
+Thời hạn 825 ngày. Wildcard chỉ khớp một cấp: `a.apps` được, `a.b.apps` không. Đã có
+thì script giữ nguyên; dùng `--renew` để cấp lại, bản cũ chuyển vào `certs/old-*`.
 
 ## Tin CA trên WSL
 
