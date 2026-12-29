@@ -1,6 +1,12 @@
 locals {
   domain = "devsecops.internal"
 
+  # VM GitLab đang phục vụ. Tên miền nội bộ, Ansible và mọi script đi theo giá trị này.
+  # Đổi máy theo docs/restore.md.
+  active_gitlab = "gitlab"
+  # Đã thay thế: tắt nhưng giữ lại, make start không bật và Ansible không cấu hình.
+  retired_vms = []
+
   vms = {
     gitlab = {
       instance_type = var.instance_types.gitlab
@@ -10,6 +16,16 @@ locals {
       data_disk_gb  = 50
       elastic_ip    = true
       # Quyền rất rộng, đã chấp nhận rủi ro: docs/aws-limits.md. Không gắn cho VM khác.
+      instance_profile = "LabInstanceProfile"
+    }
+    # Dựng lại từ backup ở bước 7.
+    gitlab-2 = {
+      instance_type    = var.instance_types.gitlab
+      network          = "gitlab"
+      private_ip       = "10.20.10.20"
+      root_disk_gb     = 30
+      data_disk_gb     = 50
+      elastic_ip       = true
       instance_profile = "LabInstanceProfile"
     }
     build-runner = {
@@ -32,8 +48,8 @@ locals {
 
   # Dùng cho cả Route 53 lẫn dnsmasq.
   dns_records = {
-    "gitlab"   = local.vms["gitlab"].private_ip
-    "registry" = local.vms["gitlab"].private_ip
+    "gitlab"   = local.vms[local.active_gitlab].private_ip
+    "registry" = local.vms[local.active_gitlab].private_ip
     "*.apps"   = local.vms["k3s-1"].private_ip
   }
 }

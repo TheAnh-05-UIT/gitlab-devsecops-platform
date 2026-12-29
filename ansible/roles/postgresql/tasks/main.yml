@@ -117,12 +117,14 @@
     stdin: "{{ postgresql_secret | to_json }}"
   vars:
     postgresql_password: "{{ lookup('ansible.builtin.ini', 'PRODUCTION_DB_PASSWORD', type='properties', file=postgresql_config_dir + '/generated.env') }}"
+    postgresql_url: "postgresql://{{ postgresql_user }}:{{ postgresql_password }}@{{ postgresql_address }}:5432/{{ postgresql_database }}?sslmode=require"
     postgresql_secret:
       apiVersion: v1
       kind: Secret
       metadata: { name: event-registration-production-db, namespace: production }
-      stringData:
-        DATABASE_URL: "postgresql://{{ postgresql_user }}:{{ postgresql_password }}@{{ postgresql_address }}:5432/{{ postgresql_database }}?sslmode=require"
+      # Dùng data, không dùng stringData: với stringData kubectl luôn báo có thay đổi.
+      data:
+        DATABASE_URL: "{{ postgresql_url | b64encode }}"
   register: postgresql_secret_result
   changed_when: "' unchanged' not in postgresql_secret_result.stdout"
   no_log: true

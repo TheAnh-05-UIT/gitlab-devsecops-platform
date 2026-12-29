@@ -3,19 +3,19 @@
   ansible.builtin.command:
     cmd: k3s kubectl apply -f -
     stdin: "{{ lookup('ansible.builtin.template', 'runner.yaml.j2') }}"
-  register: deploy_runner_apply
-  changed_when: deploy_runner_apply.stdout_lines | reject('search', ' unchanged$') | list | length > 0
+  register: kubernetes_runner_apply
+  changed_when: kubernetes_runner_apply.stdout_lines | reject('search', ' unchanged$') | list | length > 0
   no_log: true
 
 - name: Install the image pull credentials
   ansible.builtin.command:
     cmd: k3s kubectl apply -f -
     stdin: "{{ lookup('ansible.builtin.template', 'pull-secret.yaml.j2') }}"
-  register: deploy_runner_pull
-  changed_when: deploy_runner_pull.stdout_lines | reject('search', ' unchanged$') | list | length > 0
+  register: kubernetes_runner_pull
+  changed_when: kubernetes_runner_pull.stdout_lines | reject('search', ' unchanged$') | list | length > 0
   no_log: true
 
 - name: Wait for the runner
   ansible.builtin.command: >-
-    k3s kubectl -n {{ deploy_runner_namespace }} rollout status deployment/gitlab-runner --timeout=180s
+    k3s kubectl -n {{ kubernetes_runner_namespace }} rollout status deployment/gitlab-runner --timeout=180s
   changed_when: false

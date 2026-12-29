@@ -8,16 +8,23 @@
     - role: build_runner
 
 - name: Configure the backup relay on GitLab
-  hosts: gitlab
+  hosts: gitlab_active
   become: true
   gather_facts: false
   roles:
     - role: db_backup_relay
 
-- name: Configure the deploy runner and database backup
+- name: Configure the K3s runners and database backup
   hosts: k3s-1
   become: true
   gather_facts: false
   roles:
-    - role: deploy_runner
+    - role: kubernetes_runner
+    # Runner của MR: namespace, danh tính và token kéo image đều riêng.
+    - role: kubernetes_runner
+      vars:
+        kubernetes_runner_name: review
+        kubernetes_runner_namespace: review-runner
+        kubernetes_runner_pull_namespaces: [review]
+        kubernetes_runner_pull_token: REVIEW_PULL_TOKEN
     - role: db_backup

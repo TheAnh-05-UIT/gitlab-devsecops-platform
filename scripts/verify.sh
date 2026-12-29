@@ -7,7 +7,9 @@ lab="$repo/terraform/envs/lab"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/vm.sh"
 inventory="$vm_inventory"
 ca_cert="$HOME/.config/gitlab-devsecops-platform/ca/root-ca.crt"
-hosts=(gitlab build-runner k3s-1)
+mapfile -t hosts < <(jq -r '.all.hosts | keys[]' "$inventory" 2>/dev/null)
+gitlab_vm="$(jq -r '.all.children.gitlab_active.hosts | keys[0]' "$inventory" 2>/dev/null)"
+gitlab_ip="$(jq -r '.all.vars.internal_dns_records.gitlab' "$inventory" 2>/dev/null)"
 failures=0
 
 work="$(mktemp -d)"
@@ -53,7 +55,7 @@ probe() {
   elif [[ $err == *"Connection refused"* ]]; then echo refused
   else echo "error"; fi
 }
-self=$1
+self=$1 gitlab_ip=$2
 for name in gitlab registry test.apps; do
   echo "dns_$name $(getent ahostsv4 "$name.devsecops.internal" | awk "NR==1{print \$1}")" &
 done
@@ -67,20 +69,20 @@ echo "imds_no_token $(curl -s -m 5 -o /dev/null -w "%{http_code}" $imds/meta-dat
 echo "imds_token $(curl -s -m 5 -o /dev/null -w "%{http_code}" -H "X-aws-ec2-metadata-token: $(curl -s -m 5 -X PUT -H "X-aws-ec2-metadata-token-ttl-seconds: 60" $imds/api/token)" $imds/meta-data/)" &
 echo "clock $(chronyc -n tracking | grep -q "169.254.169.123" && echo synced)" &
 case $self in
-  gitlab) echo "disk $(findmnt -no FSTYPE /var/opt/gitlab)" ;;
+  gitlab*) echo "disk $(findmnt -no FSTYPE /var/opt/gitlab)" ;;
   k3s-1) echo "disk $(findmnt -no FSTYPE /var/lib/postgresql)" ;;
 esac
 case $self in
   build-runner)
-    echo "gitlab_443 $(probe 10.20.10.10 443)" &
+    echo "gitlab_443 $(probe $gitlab_ip 443)" &
     for port in 22 443 6443; do echo "k3s_$port $(probe 10.20.30.10 $port)" & done ;;
-  k3s-1) echo "gitlab_443 $(probe 10.20.10.10 443)" & ;;
-  gitlab) echo "k3s_6443 $(probe 10.20.30.10 6443)" & ;;
+  k3s-1) echo "gitlab_443 $(probe $gitlab_ip 443)" & ;;
+  gitlab*) echo "k3s_6443 $(probe 10.20.30.10 6443)" & ;;
 esac
 wait
 '
 
-on_vm() { vm_ssh "$1" "bash -s -- $1" <<<"$remote"; }
+on_vm() { vm_ssh "$1" "bash -s -- $1 $gitlab_ip" <<<"$remote"; }
 
 # Mỗi dòng kết quả: PASS nếu máy chủ từ chối, và chỉ còn nhận khóa công khai.
 denied_logins() {
@@ -151,20 +153,20 @@ idempotent=1
 report 3 "$idempotent" "make configure chạy lại, changed=0 ở mọi VM và GitLab" "${not_idempotent:-$(log playbook)}"
 
 for host in "${hosts[@]}"; do
-  expect 4 "$host" dns_gitlab "gitlab.devsecops.internal" 10.20.10.10
-  expect 4 "$host" dns_registry "registry.devsecops.internal" 10.20.10.10
+  expect 4 "$host" dns_gitlab "gitlab.devsecops.internal" "$gitlab_ip"
+  expect 4 "$host" dns_registry "registry.devsecops.internal" "$gitlab_ip"
   expect 4 "$host" dns_test.apps "test.apps.devsecops.internal" 10.20.30.10
 done
 
 # "open" cũng đạt: rule đã mở và từ bước 2 sẽ có GitLab trả lời.
 for host in build-runner k3s-1; do
-  expect 5 "$host" gitlab_443 "tới 10.20.10.10:443" refused open
+  expect 5 "$host" gitlab_443 "tới $gitlab_ip:443" refused open
 done
 
 for port in 22 443 6443; do
   expect 6 build-runner "k3s_$port" "bị chặn tới 10.20.30.10:$port" timeout
 done
-expect 7 gitlab k3s_6443 "bị chặn tới 10.20.30.10:6443" timeout
+expect 7 "$gitlab_vm" k3s_6443 "bị chặn tới 10.20.30.10:6443" timeout
 
 for host in "${hosts[@]}"; do expect 8 "$host" https "ra internet qua HTTPS" ok; done
 
@@ -185,7 +187,7 @@ for host in "${hosts[@]}"; do
     report 11 "$ok" "$host: SSH từ chối $kind" "$(log "login-$host")"
   done
 done
-expect 11 gitlab disk "đĩa dữ liệu mount ở /var/opt/gitlab" ext4
+expect 11 "$gitlab_vm" disk "đĩa dữ liệu mount ở /var/opt/gitlab" ext4
 expect 11 k3s-1 disk "đĩa dữ liệu mount ở /var/lib/postgresql" ext4
 
 report 10 "$(rc gitleaks)" "gitleaks quét toàn bộ lịch sử" "$(log gitleaks)"

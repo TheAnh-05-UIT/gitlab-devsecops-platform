@@ -1,0 +1,67 @@
+#!/bin/bash
+# VM tự kiểm dịch vụ của mình như người dùng, ghi kết quả cho Prometheus, và chỉ khi mọi
+# thứ đạt mới gửi heartbeat ra ngoài. VM chết hay mất mạng thì bên ngoài không nhận được
+# heartbeat và tự báo động, không phụ thuộc vào Prometheus.
+#   self-check gitlab|production
+set -uo pipefail
+
+name="$1"
+: "${DOMAIN:?}"
+metrics=/var/lib/prometheus/node-exporter/self_check.prom
+work="$(mktemp "$metrics.XXXXXX")"
+trap 'rm -f "$work"' EXIT
+healthy=1
+
+metric() { echo "$1 $2" >>"$work"; }
+# check <tên> <lệnh...>
+check() {
+  local check="$1" ok=1; shift
+  "$@" >/dev/null 2>&1 || { ok=0; healthy=0; echo "KHÔNG ĐẠT: $check"; }
+  metric "self_check_ok{check=\"$check\"}" "$ok"
+}
+# http <mã cần> <host> <đường dẫn> [IP]
+# shellcheck disable=SC2329  # gọi qua check
+http() {
+  local resolve=()
+  [[ -n "${4:-}" ]] && resolve=(--resolve "$2:443:$4")
+  [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "${resolve[@]}" "https://$2$3")" == "$1" ]]
+}
+# shellcheck disable=SC2329  # gọi qua check
+disk() { [[ "$(df --output=pcent "$1" | tail -1 | tr -dc 0-9)" -lt 90 ]]; }
+certificate() {
+  local end
+  end="$(openssl s_client -connect "$1:443" -servername "$1" </dev/null 2>/dev/null |
+    openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)"
+  [[ -z "$end" ]] || metric "self_check_certificate_expiry_seconds{host=\"$1\"}" "$(date -d "$end" +%s)"
+}
+# backup <tên> <file>: thời điểm bản backup cuối đã kiểm xong.
+backup() { [[ ! -e "$2" ]] || metric "self_check_backup_last_success_seconds{backup=\"$1\"}" "$(stat -c %Y "$2")"; }
+
+case "$name" in
+  gitlab)
+    # /-/readiness chỉ trả lời cho localhost.
+    check gitlab http 200 "gitlab.$DOMAIN" '/-/readiness?all=1' 127.0.0.1
+    check registry http 401 "registry.$DOMAIN" /v2/
+    check disk-root disk /
+    check disk-data disk /var/opt/gitlab
+    certificate "gitlab.$DOMAIN"
+    backup gitlab /var/lib/gitlab-backup/last-success.json
+    backup database /var/lib/db-backup-relay/last-success.json
+    ;;
+  production)
+    # Đi qua Traefik, frontend, backend tới PostgreSQL.
+    check production http 200 "event-registration.apps.$DOMAIN" /api/events
+    check disk-root disk /
+    check disk-data disk /var/lib/postgresql
+    certificate "event-registration.apps.$DOMAIN"
+    ;;
+  *) echo "Dùng: self-check gitlab|production" >&2; exit 2 ;;
+esac
+metric self_check_healthy "$healthy"
+metric self_check_timestamp_seconds "$(date +%s)"
+chmod 0644 "$work"
+mv "$work" "$metrics"
+
+[[ "$healthy" == 1 ]] || exit 0
+/usr/local/sbin/heartbeat "$name" >/dev/null
+exit 0

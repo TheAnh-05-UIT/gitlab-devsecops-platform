@@ -24,7 +24,10 @@ def secret(name, filename="generated.env", required=True):
 
 def vm_address(host):
     inventory = json.loads((REPO / "ansible/inventory/hosts.json").read_text())
-    return inventory["all"]["hosts"][host]["ansible_host"]
+    # "gitlab" nghĩa là máy GitLab đang phục vụ. Muốn chỉ đích danh một VM: "vm:<tên>".
+    if host == "gitlab":
+        host = next(iter(inventory["all"]["children"]["gitlab_active"]["hosts"]))
+    return inventory["all"]["hosts"][host.removeprefix("vm:")]["ansible_host"]
 
 
 def save_secret(name, value, filename):

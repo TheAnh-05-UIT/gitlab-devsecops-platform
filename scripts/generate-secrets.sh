@@ -10,6 +10,7 @@ names=(
   GITLAB_ROOT_PASSWORD
   GITLAB_ADMIN_TOKEN
   PRODUCTION_DB_PASSWORD
+  GRAFANA_ADMIN_PASSWORD
 )
 
 if ! command -v age-keygen >/dev/null; then

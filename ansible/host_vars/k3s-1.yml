@@ -1,2 +1,7 @@
 ---
 data_disk_mount_point: /var/lib/postgresql
+self_check_name: production
+# Prometheus chạy trong pod nên cần đọc qua IP riêng của VM.
+self_check_exporter_address: "{{ internal_dns_address }}"
+self_check_heartbeats:
+  production: HEARTBEAT_URL_PRODUCTION

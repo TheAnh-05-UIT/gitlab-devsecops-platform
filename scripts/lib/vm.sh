@@ -5,7 +5,12 @@ vm_repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 vm_inventory="$vm_repo/ansible/inventory/hosts.json"
 vm_known_hosts="$vm_repo/ansible/.known_hosts"
 
-vm_address() { jq -r --arg h "$1" '.all.hosts[$h].ansible_host' "$vm_inventory"; }
+# "gitlab" nghĩa là máy GitLab đang phục vụ. Muốn chỉ đích danh một VM: "vm:<tên>".
+vm_address() {
+  jq -r --arg h "$1" '
+    (if $h == "gitlab" then .all.children.gitlab_active.hosts | keys[0] else $h | ltrimstr("vm:") end) as $name
+    | .all.hosts[$name].ansible_host' "$vm_inventory"
+}
 
 # vm_ssh <vm> [tham số ssh hoặc lệnh...]. Đặt VM_USER để đăng nhập bằng tên khác.
 vm_ssh() {

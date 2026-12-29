@@ -1,23 +1,23 @@
-{% set token = lookup('ansible.builtin.ini', 'RUNNER_TOKEN_' + (deploy_runner_name | upper), type='properties', file=deploy_runner_config_dir + '/gitlab-tokens.env') %}
-{% set root_ca = lookup('ansible.builtin.file', deploy_runner_config_dir + '/ca/root-ca.crt') %}
+{% set token = lookup('ansible.builtin.ini', 'RUNNER_TOKEN_' + (kubernetes_runner_name | upper), type='properties', file=kubernetes_runner_config_dir + '/gitlab-tokens.env') %}
+{% set root_ca = lookup('ansible.builtin.file', kubernetes_runner_config_dir + '/ca/root-ca.crt') %}
 {% set config %}
 concurrent = 2
 check_interval = 3
 shutdown_timeout = 30
 [[runners]]
-  name = "{{ deploy_runner_name }}"
-  url = "https://gitlab.{{ deploy_runner_domain }}"
+  name = "{{ kubernetes_runner_name }}"
+  url = "https://gitlab.{{ kubernetes_runner_domain }}"
   token = "{{ token }}"
   executor = "kubernetes"
   tls-ca-file = "/etc/devsecops/root-ca.crt"
   [runners.kubernetes]
-    namespace = "{{ deploy_runner_namespace }}"
-    image = "{{ deploy_runner_job_image }}"
-    allowed_images = ["{{ deploy_runner_job_image }}"]
+    namespace = "{{ kubernetes_runner_namespace }}"
+    image = "{{ kubernetes_runner_job_image }}"
+    allowed_images = ["{{ kubernetes_runner_job_image }}"]
     allowed_services = [""]
     privileged = false
     allow_privilege_escalation = false
-    service_account = "{{ deploy_runner_job_account }}"
+    service_account = "{{ kubernetes_runner_job_account }}"
     automount_service_account_token = true
     pull_policy = "if-not-present"
     poll_timeout = 300
@@ -28,7 +28,7 @@ shutdown_timeout = 30
     helper_memory_request = "32Mi"
     helper_memory_limit = "256Mi"
     [runners.kubernetes.pod_labels]
-      "platform/runner-job" = "{{ deploy_runner_name }}"
+      "platform/runner-job" = "{{ kubernetes_runner_name }}"
     [[runners.kubernetes.volumes.config_map]]
       name = "root-ca"
       mount_path = "/etc/devsecops"
@@ -38,7 +38,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: root-ca
-  namespace: {{ deploy_runner_namespace }}
+  namespace: {{ kubernetes_runner_namespace }}
 data:
   root-ca.crt: {{ (root_ca + '\n') | to_json }}
 ---
@@ -46,22 +46,23 @@ apiVersion: v1
 kind: Secret
 metadata:
   name: runner-config
-  namespace: {{ deploy_runner_namespace }}
-stringData:
-  config.toml: {{ config | to_json }}
+  namespace: {{ kubernetes_runner_namespace }}
+# data thay vì stringData, vì với stringData kubectl luôn báo có thay đổi.
+data:
+  config.toml: {{ config | b64encode }}
 ---
 # Danh tính của tiến trình runner: chỉ tạo pod cho job trong namespace của nó.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: runner-manager
-  namespace: {{ deploy_runner_namespace }}
+  namespace: {{ kubernetes_runner_namespace }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: runner-manager
-  namespace: {{ deploy_runner_namespace }}
+  namespace: {{ kubernetes_runner_namespace }}
 rules:
   - apiGroups: [""]
     resources: [pods]
@@ -83,16 +84,16 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: runner-manager
-  namespace: {{ deploy_runner_namespace }}
+  namespace: {{ kubernetes_runner_namespace }}
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: runner-manager }
 subjects:
-  - { kind: ServiceAccount, name: runner-manager, namespace: {{ deploy_runner_namespace }} }
+  - { kind: ServiceAccount, name: runner-manager, namespace: {{ kubernetes_runner_namespace }} }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: runner
-  namespace: {{ deploy_runner_namespace }}
+  namespace: {{ kubernetes_runner_namespace }}
 spec:
   podSelector: {}
   policyTypes: [Ingress, Egress]
@@ -113,7 +114,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: gitlab-runner
-  namespace: {{ deploy_runner_namespace }}
+  namespace: {{ kubernetes_runner_namespace }}
 spec:
   replicas: 1
   strategy: { type: Recreate }
@@ -136,7 +137,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: runner
-          image: gitlab/gitlab-runner:alpine-{{ deploy_runner_version }}
+          image: gitlab/gitlab-runner:alpine-{{ kubernetes_runner_version }}
           args: [run, --config=/config/config.toml, --working-directory=/tmp]
           securityContext:
             allowPrivilegeEscalation: false

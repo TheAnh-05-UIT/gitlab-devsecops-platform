@@ -57,6 +57,7 @@ RUNNERS = {
     "build-protected": True,
     "image-protected": True,
     "deploy": True,
+    "review": False,
 }
 
 # Biến CI của từng project: tên => (giá trị, protected)
@@ -267,6 +268,9 @@ def main():
         ensure_runner(gl, group, name, protected)
     # K3s chỉ cần kéo image.
     ensure_deploy_token(gl, f"/groups/{group['id']}", "k3s-pull", ["read_registry"], "REGISTRY_PULL_TOKEN")
+    # Mã của MR đọc được token này trong namespace review, nên chỉ cho kéo image của app.
+    ensure_deploy_token(gl, f"/projects/{projects['event-registration']['id']}", "review-pull", ["read_registry"],
+                        "REVIEW_PULL_TOKEN")
     # k3s-1 chỉ ghi được package vào db-backup. VM gitlab đọc rồi dọn bản cũ.
     backup = projects["db-backup"]
     ensure_deploy_token(gl, f"/projects/{backup['id']}", "k3s-1-upload", ["write_package_registry"],

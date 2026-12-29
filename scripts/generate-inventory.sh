@@ -27,6 +27,7 @@ trap 'rm -f "$tmp"' EXIT
 
 jq --arg known_hosts "$repo/ansible/.known_hosts" --arg backup_bucket "$backup_bucket" '
   .dns.value as $dns
+  | .active_gitlab.value as $active
   | {
       all: {
         vars: {
@@ -42,7 +43,13 @@ jq --arg known_hosts "$repo/ansible/.known_hosts" --arg backup_bucket "$backup_b
           ansible_host: .public_ip,
           internal_dns_address: .private_ip,
           data_disk_volume_id: .data_volume_id
-        }))
+        })),
+        children: {
+          # Mọi máy cài GitLab. Lúc khôi phục có cả máy cũ lẫn máy mới.
+          gitlab_servers: {hosts: (.vms.value | with_entries(select(.key | startswith("gitlab")) | .value = {}))},
+          # Máy đang phục vụ. Chỉ máy này được chạy backup.
+          gitlab_active: {hosts: {($active): {}}}
+        }
       }
     }' <<<"$outputs" >"$tmp"
 

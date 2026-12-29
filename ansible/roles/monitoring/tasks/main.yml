@@ -1,0 +1,14 @@
+---
+- name: Apply the monitoring manifests
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', item) }}"
+  loop: [monitoring.yaml.j2, grafana-admin.yaml.j2]
+  register: monitoring_apply
+  changed_when: monitoring_apply.stdout_lines | reject('search', ' unchanged$') | list | length > 0
+  no_log: "{{ item == 'grafana-admin.yaml.j2' }}"
+
+- name: Wait for Prometheus and Grafana
+  ansible.builtin.command: "k3s kubectl -n monitoring rollout status {{ item }} --timeout=180s"
+  loop: [statefulset/prometheus, deployment/grafana]
+  changed_when: false

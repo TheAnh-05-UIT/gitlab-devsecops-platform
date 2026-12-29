@@ -1,0 +1,9 @@
+---
+# Các kiểm tra của VM, đặt trong host_vars: gitlab hoặc production.
+self_check_name: ""
+self_check_domain: "{{ internal_dns_domain }}"
+# Chỉ nghe ở địa chỉ này. Không cổng nào mở thêm trong security group.
+self_check_exporter_address: 127.0.0.1
+self_check_config_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/gitlab-devsecops-platform"
+# Tên heartbeat => tên biến trong secrets.env. Đặt trong host_vars.
+self_check_heartbeats: {}

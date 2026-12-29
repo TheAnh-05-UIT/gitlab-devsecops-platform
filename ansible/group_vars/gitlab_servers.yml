@@ -1,0 +1,10 @@
+---
+data_disk_mount_point: /var/opt/gitlab
+self_check_name: gitlab
+self_check_heartbeats:
+  gitlab: HEARTBEAT_URL_GITLAB
+  db-backup: HEARTBEAT_URL_DB_BACKUP
+# Máy GitLab luôn gọi chính nó. Nhờ vậy máy đang khôi phục không gọi nhầm sang máy cũ.
+internal_dns_overrides:
+  gitlab: "{{ internal_dns_address }}"
+  registry: "{{ internal_dns_address }}"

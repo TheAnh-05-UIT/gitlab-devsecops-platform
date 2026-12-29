@@ -75,6 +75,8 @@ def relay(identifier):
     if not latest.exists() or json.loads(latest.read_text())["id"] < identifier:
         latest.write_text(json.dumps(manifest))
     print(f"Đã chuyển {identifier}")
+    # Chỉ báo ra ngoài sau khi đã kiểm checksum trên S3. Gửi lỗi thì không coi là backup hỏng.
+    subprocess.run(["/usr/local/sbin/heartbeat", "db-backup"], check=False)
 
 
 def main():

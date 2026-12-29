@@ -1,4 +1,4 @@
-{% for environment in ['staging', 'production'] %}
+{% for environment, runner_namespace in k3s_environments.items() %}
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -93,7 +93,7 @@ metadata:
   namespace: {{ environment }}
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: deployer }
 subjects:
-  - { kind: ServiceAccount, name: deployer, namespace: deploy-runner }
+  - { kind: ServiceAccount, name: deployer, namespace: {{ runner_namespace }} }
 ---
 {% endfor %}
 # PostgreSQL production chạy ngoài K3s. Chỉ pod có nhãn này trong production tới được.
@@ -110,16 +110,46 @@ spec:
     - to: [{ ipBlock: { cidr: {{ k3s_address }}/32 } }]
       ports: [{ protocol: TCP, port: 5432 }]
 ---
+{% for runner_namespace in k3s_environments.values() | unique %}
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: deploy-runner
+  name: {{ runner_namespace }}
   labels:
     pod-security.kubernetes.io/enforce: baseline
 ---
-# Danh tính của job deploy.
+# Danh tính của job chạy trong namespace này.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: deployer
-  namespace: deploy-runner
+  namespace: {{ runner_namespace }}
+---
+{% endfor %}
+# Review chạy mã của MR nên phải có trần. Đủ cho khoảng 4 MR cùng lúc.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: review
+  namespace: review
+spec:
+  hard:
+    pods: "16"
+    requests.cpu: "1"
+    requests.memory: 1Gi
+    limits.memory: 3Gi
+    persistentvolumeclaims: "5"
+    requests.storage: 5Gi
+---
+# Container không khai báo thì vẫn bị giới hạn.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: review
+  namespace: review
+spec:
+  limits:
+    - type: Container
+      default: { cpu: 500m, memory: 128Mi }
+      defaultRequest: { cpu: 10m, memory: 32Mi }
+      max: { cpu: "1", memory: 512Mi }

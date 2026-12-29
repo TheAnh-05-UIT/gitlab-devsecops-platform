@@ -1,0 +1,14 @@
+#!/bin/bash
+# heartbeat <tên>: báo cho dịch vụ bên ngoài rằng <tên> vẫn ổn.
+# URL nằm trong file cấu hình curl nên không hiện ở danh sách tiến trình hay log.
+config="${HEARTBEAT_DIR:-/etc/self-check}/heartbeat-$1"
+if [[ ! -s "$config" ]]; then
+  echo "heartbeat $1: chưa cấu hình, bỏ qua"
+  exit 0
+fi
+if curl -fsS --max-time 10 --retry 2 -o /dev/null --config "$config" 2>/dev/null; then
+  echo "heartbeat $1: đã gửi"
+else
+  echo "heartbeat $1: gửi không được" >&2
+  exit 1
+fi

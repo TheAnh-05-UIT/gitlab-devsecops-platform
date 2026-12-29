@@ -1,0 +1,102 @@
+---
+- name: Configure the node exporter before it is installed
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-node-exporter
+    content: |
+      # Do Ansible quản lý, role self_check.
+      ARGS="{{ self_check_exporter_arguments | join(' ') }}"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    self_check_exporter_arguments:
+      - "--web.listen-address={{ self_check_exporter_address }}:9100"
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.meminfo
+      - --collector.loadavg
+      - --collector.filesystem
+      - --collector.diskstats
+      - --collector.netdev
+      - --collector.systemd
+      - --collector.systemd.unit-include=(db-backup|gitlab-s3-backup|k3s|postgresql@17-main|self-check).*[.]service
+      - --collector.textfile
+      - --collector.textfile.directory=/var/lib/prometheus/node-exporter
+  notify: Restart the node exporter
+
+- name: Install the node exporter
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+    install_recommends: false
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: /etc/self-check
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# Người dùng chưa điền URL thì file trống và script heartbeat bỏ qua.
+- name: Install the heartbeat URLs
+  ansible.builtin.copy:
+    dest: "/etc/self-check/heartbeat-{{ item.key }}"
+    content: "{{ ('url = \"' + self_check_url + '\"\n') if self_check_url else '' }}"
+    owner: root
+    group: root
+    mode: "0600"
+  vars:
+    self_check_secrets: "{{ self_check_config_dir }}/secrets.env"
+    self_check_url: >-
+      {{ lookup('ansible.builtin.ini', item.value, type='properties', file=self_check_secrets, default='')
+         if self_check_secrets is file else '' }}
+  loop: "{{ self_check_heartbeats | dict2items }}"
+  no_log: true
+
+- name: Install the scripts
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [heartbeat, self-check]
+
+- name: Install the service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/self-check.service
+    content: |
+      # Do Ansible quản lý, role self_check.
+      [Unit]
+      Description=Check the services of this VM
+      After=network-online.target
+      Wants=network-online.target
+
+      [Service]
+      Type=oneshot
+      Environment=DOMAIN={{ self_check_domain }}
+      ExecStart=/usr/local/sbin/self-check {{ self_check_name }}
+      TimeoutStartSec=50
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Install the timer
+  ansible.builtin.copy:
+    src: self-check.timer
+    dest: /etc/systemd/system/self-check.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Apply changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the timer
+  ansible.builtin.systemd_service:
+    name: self-check.timer
+    state: started
+    enabled: true

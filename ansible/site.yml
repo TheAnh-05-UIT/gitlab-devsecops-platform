@@ -19,13 +19,21 @@
     - role: data_disk
       when: data_disk_volume_id is not none
 
-- name: Configure GitLab
-  hosts: gitlab
+- name: Install GitLab
+  hosts: gitlab_servers
   become: true
   gather_facts: false
   roles:
     - role: gitlab
+
+# Máy đang được khôi phục không được backup đè lên dữ liệu thật, cũng không báo là khỏe.
+- name: Configure backup and self-check on the active GitLab
+  hosts: gitlab_active
+  become: true
+  gather_facts: false
+  roles:
     - role: gitlab_backup
+    - role: self_check
 
 - name: Configure the build VM
   hosts: build-runner
@@ -41,3 +49,5 @@
   roles:
     - role: k3s
     - role: postgresql
+    - role: self_check
+    - role: monitoring

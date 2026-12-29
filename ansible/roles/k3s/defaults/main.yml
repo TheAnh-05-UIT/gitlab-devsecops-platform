@@ -4,3 +4,8 @@ k3s_install_sha256: ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78c
 k3s_domain: "{{ internal_dns_domain }}"
 k3s_address: "{{ internal_dns_address }}"
 k3s_config_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/gitlab-devsecops-platform"
+# Môi trường => namespace của runner được deploy vào đó.
+k3s_environments:
+  staging: deploy-runner
+  production: deploy-runner
+  review: review-runner

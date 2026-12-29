@@ -1,0 +1,241 @@
+{% set rules = lookup('ansible.builtin.file', 'rules.yml') %}
+{% set dashboard = lookup('ansible.builtin.file', 'dashboard.json') %}
+{% set prometheus %}
+global: { scrape_interval: 15s, evaluation_interval: 15s }
+rule_files: [/etc/prometheus/rules.yml]
+scrape_configs:
+  - job_name: k3s-1
+    static_configs: [{ targets: ['{{ monitoring_node_address }}:9100'] }]
+  # Qua cổng 443 đã mở, nginx của GitLab chỉ cho k3s-1 đọc.
+  - job_name: gitlab
+    scheme: https
+    metrics_path: /-/platform/node-metrics
+    tls_config: { ca_file: /etc/prometheus/root-ca.crt }
+    static_configs: [{ targets: ['gitlab.{{ monitoring_domain }}'] }]
+  - job_name: event-registration
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: { names: {{ monitoring_app_namespaces | to_json }} }
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_label_platform_metrics], regex: 'true', action: keep }
+      # initContainer không có cổng http.
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: http, action: keep }
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: pod }
+{% endset %}
+{% set datasource %}
+apiVersion: 1
+datasources:
+  - { name: Prometheus, uid: prometheus, type: prometheus, url: 'http://prometheus:9090', isDefault: true }
+{% endset %}
+{% set provider %}
+apiVersion: 1
+providers:
+  - { name: platform, type: file, options: { path: /var/lib/grafana-dashboards } }
+{% endset %}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels: { pod-security.kubernetes.io/enforce: restricted }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny, namespace: monitoring }
+spec: { podSelector: {}, policyTypes: [Ingress, Egress] }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-dns, namespace: monitoring }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: prometheus, namespace: monitoring }
+spec:
+  podSelector: { matchLabels: { app: prometheus } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: grafana } } }]
+      ports: [{ protocol: TCP, port: 9090 }]
+  egress:
+    - to: [{ ipBlock: { cidr: {{ monitoring_node_address }}/32 } }]
+      ports: [{ protocol: TCP, port: 9100 }, { protocol: TCP, port: 6443 }]
+    - to: [{ ipBlock: { cidr: {{ monitoring_gitlab_address }}/32 } }]
+      ports: [{ protocol: TCP, port: 443 }]
+    - to:
+        - namespaceSelector:
+            matchExpressions:
+              - { key: kubernetes.io/metadata.name, operator: In, values: {{ monitoring_app_namespaces | to_json }} }
+          podSelector: { matchLabels: { platform/metrics: "true" } }
+      ports: [{ protocol: TCP, port: 8080 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: grafana, namespace: monitoring }
+spec:
+  podSelector: { matchLabels: { app: grafana } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
+      ports: [{ protocol: TCP, port: 3000 }]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ protocol: TCP, port: 9090 }]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: prometheus, namespace: monitoring }
+{% for namespace in monitoring_app_namespaces %}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-metrics, namespace: {{ namespace }} }
+spec:
+  podSelector: { matchLabels: { platform/metrics: "true" } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+          podSelector: { matchLabels: { app: prometheus } }
+      ports: [{ protocol: TCP, port: 8080 }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: prometheus, namespace: {{ namespace }} }
+rules:
+  - { apiGroups: [""], resources: [pods], verbs: [get, list, watch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: prometheus, namespace: {{ namespace }} }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: prometheus }
+subjects:
+  - { kind: ServiceAccount, name: prometheus, namespace: monitoring }
+{% endfor %}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: prometheus, namespace: monitoring }
+data:
+  prometheus.yml: {{ prometheus | to_json }}
+  rules.yml: {{ (rules + '\n') | to_json }}
+  root-ca.crt: {{ (lookup('ansible.builtin.file', monitoring_config_dir + '/ca/root-ca.crt') + '\n') | to_json }}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: prometheus, namespace: monitoring }
+spec:
+  selector: { app: prometheus }
+  ports: [{ port: 9090 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: prometheus, namespace: monitoring }
+spec:
+  serviceName: prometheus
+  replicas: 1
+  selector: { matchLabels: { app: prometheus } }
+  template:
+    metadata:
+      labels: { app: prometheus }
+      annotations: { platform/config-hash: "{{ (prometheus + rules) | hash('sha256') }}" }
+    spec:
+      serviceAccountName: prometheus
+      securityContext: { runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, fsGroup: 65534, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: prometheus
+          image: prom/prometheus:{{ monitoring_prometheus_version }}
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=15d
+            - --storage.tsdb.retention.size=4GB
+          ports: [{ containerPort: 9090 }]
+          readinessProbe: { httpGet: { path: /-/ready, port: 9090 } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 50m, memory: 192Mi }, limits: { memory: 512Mi } }
+          volumeMounts:
+            - { name: config, mountPath: /etc/prometheus }
+            - { name: data, mountPath: /prometheus }
+      volumes:
+        - { name: config, configMap: { name: prometheus } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 5Gi } } }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: grafana, namespace: monitoring }
+data:
+  datasource.yml: {{ datasource | to_json }}
+  provider.yml: {{ provider | to_json }}
+  dashboard.json: {{ dashboard | to_json }}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: grafana, namespace: monitoring }
+spec:
+  selector: { app: grafana }
+  ports: [{ name: http, port: 80, targetPort: 3000 }]
+---
+# Không giữ đĩa: datasource và dashboard đều nằm trong Git.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: grafana, namespace: monitoring }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: grafana } }
+  template:
+    metadata:
+      labels: { app: grafana }
+      annotations: { platform/config-hash: "{{ (datasource + provider + dashboard) | hash('sha256') }}" }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 472, runAsGroup: 472, fsGroup: 472, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: grafana
+          image: grafana/grafana:{{ monitoring_grafana_version }}
+          env:
+            - { name: GF_SERVER_ROOT_URL, value: "https://grafana.apps.{{ monitoring_domain }}" }
+            - { name: GF_ANALYTICS_REPORTING_ENABLED, value: "false" }
+            - { name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false" }
+            - { name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES, value: "false" }
+            - { name: GF_PLUGINS_PREINSTALL_DISABLED, value: "true" }
+            - { name: GF_USERS_ALLOW_SIGN_UP, value: "false" }
+            - { name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /var/lib/grafana-dashboards/dashboard.json }
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: grafana-admin, key: password } }
+          ports: [{ containerPort: 3000 }]
+          readinessProbe: { httpGet: { path: /api/health, port: 3000 }, periodSeconds: 5 }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 20m, memory: 128Mi }, limits: { memory: 512Mi } }
+          volumeMounts:
+            - { name: config, mountPath: /etc/grafana/provisioning/datasources/datasource.yml, subPath: datasource.yml }
+            - { name: config, mountPath: /etc/grafana/provisioning/dashboards/provider.yml, subPath: provider.yml }
+            - { name: config, mountPath: /var/lib/grafana-dashboards/dashboard.json, subPath: dashboard.json }
+      volumes:
+        - { name: config, configMap: { name: grafana } }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana
+  namespace: monitoring
+  annotations: { traefik.ingress.kubernetes.io/router.entrypoints: websecure }
+spec:
+  tls: [{ hosts: [grafana.apps.{{ monitoring_domain }}] }]
+  rules:
+    - host: grafana.apps.{{ monitoring_domain }}
+      http:
+        paths: [{ path: /, pathType: Prefix, backend: { service: { name: grafana, port: { name: http } } } }]

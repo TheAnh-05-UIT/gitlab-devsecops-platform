@@ -1,0 +1,12 @@
+---
+kubernetes_runner_version: v19.6.3
+kubernetes_runner_job_image: alpine/k8s:1.37.4
+kubernetes_runner_domain: "{{ internal_dns_domain }}"
+kubernetes_runner_config_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/gitlab-devsecops-platform"
+# Mỗi runner một namespace; ServiceAccount của job do role k3s tạo và cấp quyền.
+kubernetes_runner_name: deploy
+kubernetes_runner_namespace: deploy-runner
+kubernetes_runner_job_account: deployer
+kubernetes_runner_pull_namespaces: [staging, production]
+# Tên token kéo image trong gitlab-tokens.env.
+kubernetes_runner_pull_token: REGISTRY_PULL_TOKEN

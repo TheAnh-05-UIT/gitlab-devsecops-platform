@@ -1,0 +1,8 @@
+---
+monitoring_domain: "{{ internal_dns_domain }}"
+monitoring_node_address: "{{ internal_dns_address }}"
+monitoring_gitlab_address: "{{ internal_dns_records['gitlab'] }}"
+monitoring_prometheus_version: v3.17.0
+monitoring_grafana_version: 13.4.1
+monitoring_app_namespaces: [staging, production]
+monitoring_config_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/gitlab-devsecops-platform"
