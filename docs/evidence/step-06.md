@@ -4,7 +4,14 @@ Nghiệm thu `scripts/verify/step-06.py`: [verify-final.txt](verify-final.txt).
 
 ## Dừng dịch vụ thật: `scripts/drills/step-06.py`
 
-(bảng điền từ lần chạy cuối)
+| Dừng | Cảnh báo bật sau | Báo hết sau khi bật lại |
+|---|---|---|
+| Production, hạ về 0 pod | 99 giây | 181 giây |
+| GitLab, `gitlab-ctl stop` | 72 giây | 234 giây |
+
+Lần chạy đầu, cảnh báo GitLab báo hết chỉ sau 4 giây trong khi GitLab vẫn trả 502: số liệu
+tự kiểm cũ còn ghi "ổn". Đã thêm `keep_firing_for: 2m`, và bài thử nay đòi dịch vụ phải
+trả lời thật tại lúc báo hết. Vì vậy thời gian báo hết dài hơn nhưng đúng.
 
 ## CHỜ
 

@@ -170,8 +170,12 @@ spec:
       volumes:
         - { name: config, configMap: { name: prometheus } }
   volumeClaimTemplates:
-    - metadata: { name: data }
-      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 5Gi } } }
+    # Ghi đủ các trường mà API server tự điền, nếu không kubectl luôn báo có thay đổi.
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], volumeMode: Filesystem, resources: { requests: { storage: 5Gi } } }
+      status: { phase: Pending }
 ---
 apiVersion: v1
 kind: ConfigMap

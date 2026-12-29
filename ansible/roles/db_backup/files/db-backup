@@ -60,7 +60,9 @@ clean() {
 }
 
 case "${1:-}" in
-  dump) dump; send; clean ;;
+  # Gửi chưa được không phải là dump hỏng: bản đó nằm trong hàng đợi, db-backup-send lo
+  # tiếp và tự báo lỗi nếu vẫn không gửi được.
+  dump) dump; send || echo "Sẽ gửi bù"; clean ;;
   send) send; clean ;;
   *) echo "Dùng: db-backup dump|send" >&2; exit 2 ;;
 esac

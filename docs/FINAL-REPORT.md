@@ -1,0 +1,111 @@
+# Báo cáo cuối
+
+Ngày 2026-12-30. Lệnh kiểm lại toàn bộ: `make verify`.
+
+## Kết quả
+
+| Bước | Kết quả | Bằng chứng |
+|---|---|---|
+| 1. Hạ tầng | ĐẠT; CHỜ: destroy rồi dựng lại | [step-01](evidence/step-01.md) |
+| 2. GitLab | ĐẠT | [step-02](evidence/step-02.md) |
+| 3. K3s và runner | ĐẠT | [step-03](evidence/step-03.md) |
+| 4. Pipeline tới staging | ĐẠT | [step-04](evidence/step-04.md) |
+| 5. Production và rollback | ĐẠT | [step-05](evidence/step-05.md) |
+| 6. Giám sát | ĐẠT; CHỜ: cảnh báo ra ngoài | [step-06](evidence/step-06.md) |
+| 7. Khôi phục | ĐẠT | [step-07](evidence/step-07.md) |
+| 8. Review app | ĐẠT | [step-08](evidence/step-08.md) |
+
+Output đầy đủ của lần nghiệm thu cuối: [verify-final.txt](evidence/verify-final.txt). Kịch bản
+demo: [demo.txt](evidence/demo.txt).
+
+## Số đo thật
+
+| Việc | Kết quả |
+|---|---|
+| Tạo hạ tầng lần đầu | 1 phút 22 giây |
+| Pipeline MR, có review app | 132 tới 135 giây |
+| Merge tới khi staging xong | 127 tới 147 giây |
+| Deploy production, sau khi duyệt | 11 tới 17 giây |
+| Rollback tự động, pod không sẵn sàng | 91 giây, không gián đoạn |
+| Rollback bằng tay, app trả lỗi | 24 giây từ lúc bấm |
+| Phát hiện GitLab chết, production chết | 72 giây, 99 giây |
+| Khôi phục database từ S3 | 33 tới 37 giây |
+| RTO GitLab, VM thay thế đã cài sẵn | 19 phút 49 giây |
+| RTO GitLab từ con số không | Khoảng 30 phút, ước tính, chưa đo liền một mạch |
+| RPO | 0 ở lần diễn tập; xấu nhất theo lịch là 24 giờ |
+
+## Quyết định đã tự đưa ra
+
+Danh sách đủ ở [status.md](status.md). Quan trọng nhất:
+
+- **BuildKit rootless, không privileged.** Build Runner chạy mã của bất kỳ ai mở MR.
+- **Runner của MR tách khỏi runner của nhánh bảo vệ**, kể cả cache và mạng của từng job.
+- **Digest thay cho tag** từ lúc publish. Production chạy đúng thứ staging đã chạy.
+- **Migration chỉ thêm**, nên rollback app không cần rollback schema.
+- **Heartbeat ra ngoài thay cho Alertmanager**: vẫn báo được khi cả VM chết.
+- **Backup mã hóa bằng khóa công khai**: máy chủ bị chiếm cũng không đọc được backup cũ.
+
+## Lỗi đáng nhớ mà test tìm ra
+
+1. NetworkPolicy của K3s có hiệu lực trễ 1 tới 2 giây, pod mới ra được internet trong khe đó.
+   Đã bịt bằng luật iptables cố định.
+2. Tên `*.apps` trả NXDOMAIN cho truy vấn IPv6, làm image Alpine coi như tên không tồn tại.
+3. Cảnh báo GitLab báo hết quá sớm vì dùng số liệu tự kiểm cũ.
+4. Trivy chặn đúng image của chính dự án, do `setuptools` đi kèm `pip`.
+5. Mật khẩu root không được đặt vì gói GitLab tự cấu hình trước Ansible.
+
+## Rủi ro và giới hạn còn lại
+
+- VM gitlab có LabInstanceProfile, quyền rất rộng trên tài khoản lab. Người dùng đã chấp nhận.
+- K3s, production và PostgreSQL chung một VM: hỏng VM đó là production ngừng.
+- S3 không khóa chống xóa được vì lab cấm Object Lock; ai chiếm được credentials có thể xóa backup.
+- Backup không được ký: phát hiện được file hỏng, không phát hiện được file bị cố ý thay.
+- Review app của các MR có đường mạng tới nhau.
+- build-runner không có số liệu giám sát.
+- S3 chưa tự dọn bản cũ, dung lượng sẽ tăng dần.
+
+## Việc bạn phải làm tay
+
+Xem danh sách trong [status.md](status.md). Gấp nhất: sao lưu lại
+`~/.config/gitlab-devsecops-platform`, vì có thêm secret mới từ hôm nay.
+
+## 10 thứ nên tự kiểm tra
+
+Chạy `make start` trước. `<repo>` là thư mục này.
+
+| # | Kiểm gì | Cách |
+|---|---|---|
+| 1 | Toàn bộ nghiệm thu | `make verify` |
+| 2 | Hạ tầng không lệch khai báo | `make plan`, phải ra "No changes" |
+| 3 | Đăng nhập GitLab bằng root | `https://gitlab.devsecops.internal`, mật khẩu `GITLAB_ROOT_PASSWORD` trong `generated.env` |
+| 4 | Xem một MR bị chặn vì secret | GitLab, project event-registration, Merge requests, tab Closed, tìm "Demo" |
+| 5 | Dùng thử app | `https://event-registration.apps.devsecops.internal` |
+| 6 | Bảng số liệu | `https://grafana.apps.devsecops.internal`, user admin, `GRAFANA_ADMIN_PASSWORD` |
+| 7 | Backup thật sự mở được | `scripts/restore-db.sh latest thu_khoi_phuc`, xong xóa database đó trên k3s-1 |
+| 8 | Backup trên S3 đã mã hóa | Tải một file `.age`, dòng đầu phải là `age-encryption.org/v1` |
+| 9 | Security group đúng bảng cổng | AWS Console, so với [network.md](network.md) |
+| 10 | Máy GitLab cũ đã tắt | AWS Console, `gitlab-devsecops-platform-gitlab` ở trạng thái Stopped |
+
+## 10 câu hỏi phỏng vấn
+
+1. **Vì sao build-runner không được tới K3s ở bất kỳ cổng nào?** Nó chạy mã từ MR, coi như
+   không tin cậy. Deploy Runner nằm trong K3s và tự gọi ra GitLab, nên không cần mở đường vào.
+2. **Làm sao build image mà không cần privileged hay Docker socket?** BuildKit rootless với một
+   AppArmor profile riêng; runner đó chỉ được chạy đúng image BuildKit.
+3. **Vì sao deploy bằng digest?** Tag có thể bị ghi đè. Digest là nội dung, nên thứ đã quét và
+   đã chạy ở staging chính là thứ lên production.
+4. **Developer có tự đưa được image của mình lên production không?** Không: đường dẫn image
+   chính chỉ maintainer đẩy được, Deploy Runner chỉ nhận nhánh bảo vệ, job production chỉ
+   người được merge vào `main` bấm được.
+5. **Rollback app khi schema đã đổi thì sao?** Migration chỉ thêm. Đã thử: bản cũ chạy với
+   schema có migration 003.
+6. **Hai người giành chỗ cuối cùng lúc thì sao?** `SELECT ... FOR UPDATE` khóa dòng sự kiện. Có
+   test 20 luồng giành 2 chỗ, đúng 2 người được.
+7. **GitLab chết đúng lúc backup database thì sao?** Bản mã hóa nằm lại k3s-1, không bị dọn, tự
+   gửi bù khi GitLab sống lại. Đã thử với 4 bản.
+8. **Vì sao backup dùng khóa công khai?** Máy tạo backup không cần khả năng đọc backup. Khóa
+   riêng chỉ ở máy quản trị.
+9. **Ai canh hệ thống canh gác?** Heartbeat ra ngoài: im lặng là báo động, nên VM chết hay mất
+   mạng đều bị phát hiện.
+10. **Nếu làm tiếp thì đổi gì trước?** Tách PostgreSQL sang VM riêng, thêm node K3s, ký image và
+    ký backup, thu hẹp quyền AWS của VM gitlab.

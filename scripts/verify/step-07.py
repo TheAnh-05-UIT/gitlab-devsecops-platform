@@ -11,6 +11,7 @@ import time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
 from checks import Checks  # noqa: E402
 from gitlab import REPO, GitLab  # noqa: E402
+from release import PRODUCTION, register  # noqa: E402
 from vm import vm  # noqa: E402
 
 checks = Checks(7)
@@ -63,6 +64,9 @@ def pipeline_on_new():
 
 def database_rows():
     """Khôi phục bản mới nhất vào database tạm rồi so từng dòng của mọi bảng."""
+    # Có dữ liệu thật để so, tạo qua API như người dùng.
+    status, created = register(PRODUCTION)
+    assert status == 201, created
     vm("k3s-1", "systemctl start db-backup.service")
     vm("gitlab", "systemctl start db-backup-relay.service")
     name = f"verify_rows_{int(time.time())}"
@@ -70,6 +74,7 @@ def database_rows():
     try:
         result = subprocess.run([REPO / "scripts/restore-db.sh", "latest", name], capture_output=True, text=True)
         assert result.returncode == 0, result.stdout + result.stderr
+        assert psql(f"select email from registrations where id = {created['id']}", name) == created["email"]
         total = 0
         for table in tables:
             query = f"select count(*), md5(coalesce(string_agg(t::text, '|' order by t::text), '')) from {table} t"
@@ -77,8 +82,9 @@ def database_rows():
             assert production == restored, (table, production, restored)
             total += int(production.split("|")[0])
     finally:
-        # Database tạm do chính test này tạo.
+        # Database tạm và dòng đăng ký đều do chính test này tạo.
         psql(f"drop database if exists {name}", "postgres")
+        psql(f"delete from registrations where id = {created['id']}")
     return f"{len(tables)} bảng, {total} dòng khớp hoàn toàn"
 
 
