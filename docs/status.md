@@ -2,21 +2,42 @@
 
 Cập nhật: 2026-12-30. Trạng thái dùng: CHƯA LÀM, ĐANG LÀM, ĐẠT, KHÔNG ĐẠT, CHỜ.
 
-**Đang ở:** xong cả 8 bước và phần Kết thúc. Báo cáo: [FINAL-REPORT.md](FINAL-REPORT.md).
+**Đang ở:** phần Kết thúc, dừng lúc khoảng 05:10 vì phiên lab hết giờ (AWS trả về
+`voc-cancel-cred`). Báo cáo nháp: [FINAL-REPORT.md](FINAL-REPORT.md).
+
+## Làm tiếp từ đây
+
+Trước tiên người dùng: Start Lab, chép credentials mới vào profile `aws-academy`, kiểm IP
+nhà còn khớp `admin_cidr`. Sau đó, theo đúng thứ tự:
+
+1. **Kiểm máy cũ `gitlab` (10.20.10.10) còn tắt.** Lab có thể tự bật mọi VM khi mở phiên.
+   Nếu đang chạy, timer backup trên đó có thể chạy bù và đẩy dữ liệu cũ lên S3 thành bản
+   "mới nhất". Tắt timer theo [restore.md](restore.md) rồi stop máy. Kiểm luôn bản GitLab
+   mới nhất trên S3 là do `gitlab-2` tạo.
+2. `make start`, chờ GitLab sẵn sàng.
+3. **Không duyệt job production của pipeline đang chờ.** Demo dừng giữa cảnh 5, nên `main`
+   của event-registration có thể đang chứa cấu hình lỗi cố ý
+   (`MAX_REGISTRATIONS_PER_EMAIL: năm`). Bản production cuối cùng biết chắc là `70ca3982`, chạy tốt.
+4. `scripts/demo.py` từ đầu. Cảnh 2 đã được sửa để tự đưa cấu hình về đúng; phần sửa này
+   **chưa được chạy thử**.
+5. `make verify`, `make plan`, `gitleaks git` ở cả hai repo. Lưu output vào
+   `docs/evidence/verify-latest.txt` và `demo.txt`, cập nhật FINAL-REPORT, commit, push.
+6. `make stop`.
 
 | Bước | Trạng thái | Ghi chú |
 |---|---|---|
-| 1. Hạ tầng | ĐẠT | Trừ mục "destroy rồi dựng lại": CHỜ người dùng, vì sẽ xóa dữ liệu |
+| 1. Hạ tầng | ĐANG LÀM | Mục 3 (chạy lại `changed=0`) hỏng ở k3s-1, đã sửa, riêng k3s-1 chạy lại đạt; cần `make verify` đầy đủ. Mục "destroy rồi dựng lại": CHỜ người dùng, vì sẽ xóa dữ liệu |
 | 2. GitLab | ĐẠT | |
 | 3. K3s và runner | ĐẠT | |
 | 4. Staging | ĐẠT | |
 | 5. Production | ĐẠT | |
-| 6. Giám sát | ĐẠT | Trừ mục "cảnh báo ra Telegram và heartbeat": CHỜ `secrets.env` |
+| 6. Giám sát | ĐANG LÀM | Mục luật cảnh báo hỏng vì `db-backup.service` báo sai trạng thái, đã sửa; cần chạy lại. Mục "cảnh báo ra Telegram và heartbeat": CHỜ `secrets.env` |
 | 7. Khôi phục | ĐẠT | GitLab đang chạy trên `gitlab-2`, máy cũ đã tắt, còn nguyên |
 | 8. Review app | ĐẠT | |
 
 ## Việc người dùng làm tay
 
+- [ ] Start Lab, cập nhật credentials (đang chặn mọi việc còn lại)
 - [ ] Sao lưu lại `~/.config/gitlab-devsecops-platform` ra nơi khác: có thêm mật khẩu
       database, Grafana và `gitlab-tokens.env`. Mất `backup-age.key` là mất mọi backup
 - [ ] Điền `secrets.env`, chạy `scripts/check-secrets.sh --send`, rồi `make configure`

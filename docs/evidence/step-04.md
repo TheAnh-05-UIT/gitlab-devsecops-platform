@@ -1,6 +1,6 @@
 # Bằng chứng bước 4: pipeline tới staging
 
-Kết quả nghiệm thu `scripts/verify/step-04.py` ở [verify-final.txt](verify-final.txt).
+Kết quả nghiệm thu `scripts/verify/step-04.py` ở [verify-latest.txt](verify-latest.txt).
 
 | Loại test | Cách thử | Kết quả |
 |---|---|---|

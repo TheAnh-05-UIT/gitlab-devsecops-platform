@@ -1,6 +1,6 @@
 # Bằng chứng bước 6: giám sát
 
-Nghiệm thu `scripts/verify/step-06.py`: [verify-final.txt](verify-final.txt).
+Nghiệm thu `scripts/verify/step-06.py`: [verify-latest.txt](verify-latest.txt).
 
 ## Dừng dịch vụ thật: `scripts/drills/step-06.py`
 

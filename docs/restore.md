@@ -13,9 +13,11 @@ Mất `backup-age.key` là không mở được bản backup nào.
    `sudo systemctl start gitlab-s3-backup.service`.
 4. `scripts/restore-gitlab.sh latest <VM mới>`. Script từ chối ghi vào máy đang phục vụ.
 5. Máy cũ còn sống thì so dữ liệu: `scripts/compare-gitlab.py <VM cũ> <VM mới>`.
-6. Đổi `active_gitlab`, đưa máy cũ vào `retired_vms`, rồi
+6. Tắt backup trên máy cũ, để nếu có ai bật lại thì nó không đẩy dữ liệu cũ lên S3 thành
+   bản "mới nhất": `sudo systemctl disable --now gitlab-s3-backup.timer db-backup-relay.timer`.
+7. Đổi `active_gitlab`, đưa máy cũ vào `retired_vms`, rồi
    `make apply && make inventory && make configure`. Bước này đổi DNS trên mọi VM.
-7. `make verify`. Sửa file hosts trên máy cá nhân sang IP mới, xem [tls.md](tls.md).
+8. `make verify`. Sửa file hosts trên máy cá nhân sang IP mới, xem [tls.md](tls.md).
 
 ## Database production
 

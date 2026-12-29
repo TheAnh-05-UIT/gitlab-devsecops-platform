@@ -1,0 +1,22 @@
+scripts/demo.py, commit 07d2ce2. Dừng giữa cảnh 5 vì phiên lab hết giờ và VM bị tắt.
+
+05:01:52  Cảnh 1: MR có secret giả bị chặn
+PASS  demo Cảnh 1: MR có secret giả bị chặn (MR !21: gitleaks hỏng, publish không chạy, bấm merge bị từ chối 405)
+05:02:06  Cảnh 2: sửa, có review app
+PASS  demo Cảnh 2: sửa, có review app (MR !22 đạt, chạy ở https://mr-22.apps.devsecops.internal)
+05:04:30  Cảnh 3: merge, staging cập nhật
+PASS  demo Cảnh 3: merge, staging cập nhật (staging chạy 70ca3982 sau 133 giây, review app đã tự xóa)
+05:06:45  Cảnh 4: duyệt production
+05:06:48  maintainer-test duyệt job production (duyệt để TEST)
+PASS  demo Cảnh 4: duyệt production (fd6fa71a thành 70ca3982, job 17 giây, duyệt để test)
+05:07:10  Cảnh 5: bản lỗi, rollback
+05:09:29  MR !23 đạt pipeline sau 134 giây
+FAIL  demo Cảnh 5: bản lỗi, rollback
+              File "/home/ubuntu/gitlab-devsecops-platform/scripts/lib/gitlab.py", line 62, in connect
+                raw = socket.create_connection((self._address, 443), self.timeout)
+              File "/usr/lib/python3.14/socket.py", line 870, in create_connection
+                raise exceptions[0]
+              File "/usr/lib/python3.14/socket.py", line 855, in create_connection
+                sock.connect(sa)
+                ~~~~~~~~~~~~^^^^
+            ConnectionRefusedError: [Errno 111] Connection refused

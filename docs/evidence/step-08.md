@@ -1,6 +1,6 @@
 # Bằng chứng bước 8: review app
 
-Nghiệm thu `scripts/verify/step-08.py`: [verify-final.txt](verify-final.txt). Mỗi lần chạy mở hai
+Nghiệm thu `scripts/verify/step-08.py`: [verify-latest.txt](verify-latest.txt). Mỗi lần chạy mở hai
 MR thật bằng tài khoản `dev-test`.
 
 | Loại test | Cách thử | Kết quả |

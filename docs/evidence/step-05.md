@@ -1,6 +1,6 @@
 # Bằng chứng bước 5: production và rollback
 
-Nghiệm thu `scripts/verify/step-05.py`: [verify-final.txt](verify-final.txt). Mọi lần duyệt
+Nghiệm thu `scripts/verify/step-05.py`: [verify-latest.txt](verify-latest.txt). Mọi lần duyệt
 production dưới đây do tài khoản thử nghiệm `maintainer-test` bấm qua API, **là duyệt để
 test**, không phải người thật duyệt.
 

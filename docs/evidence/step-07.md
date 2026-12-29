@@ -1,7 +1,7 @@
 # Bằng chứng bước 7: khôi phục
 
 Diễn tập ngày 2026-12-30, từ máy `gitlab` (10.20.10.10) sang `gitlab-2` (10.20.10.20).
-Cách làm: [restore.md](../restore.md). Nghiệm thu: [verify-final.txt](verify-final.txt).
+Cách làm: [restore.md](../restore.md). Nghiệm thu: [verify-latest.txt](verify-latest.txt).
 
 ## So dữ liệu trước khi chuyển: `scripts/compare-gitlab.py gitlab gitlab-2`
 

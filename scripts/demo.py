@@ -45,7 +45,10 @@ def review_app():
     """Secret đã vào lịch sử nhánh nên phải làm lại nhánh, không chỉ xóa file."""
     developer.gl.delete(f"{project.api}/repository/branches/{branch}")
     clean = f"{branch}-clean"
-    commit = developer.commit(clean, "feat: ghi chú phiên bản demo", {"docs/demo.md": f"Demo {stamp}\n"})
+    commit = developer.commit(clean, "feat: ghi chú phiên bản demo", {
+        "docs/demo.md": f"Demo {stamp}\n",
+        # Lần demo trước có thể dừng giữa cảnh 5 và để lại cấu hình lỗi trên main.
+        VALUES: production_env({})})
     state["mr"] = mr = developer.open_mr(clean, "Demo: tính năng mới, đã bỏ secret")
     state["sha"] = commit["id"]
     pipeline = project.mr_pipeline(mr["iid"], commit["id"])

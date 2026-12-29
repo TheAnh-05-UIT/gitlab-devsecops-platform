@@ -1,6 +1,6 @@
 # Bằng chứng bước 2: GitLab
 
-Nghiệm thu `scripts/verify/step-02.py`: [verify-final.txt](verify-final.txt).
+Nghiệm thu `scripts/verify/step-02.py`: [verify-latest.txt](verify-latest.txt).
 
 | Loại test | Cách thử | Kết quả |
 |---|---|---|

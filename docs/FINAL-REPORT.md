@@ -2,20 +2,24 @@
 
 Ngày 2026-12-30. Lệnh kiểm lại toàn bộ: `make verify`.
 
+> **Bản nháp, chưa nghiệm thu cuối.** Phiên lab hết giờ lúc khoảng 05:10. Lần `make verify`
+> đầy đủ gần nhất có 100 mục đạt và 2 mục hỏng; cả hai đã sửa nhưng chưa chạy lại toàn bộ.
+> Demo đạt 4 trên 5 cảnh trước khi VM tắt. Việc còn lại: [status.md](status.md).
+
 ## Kết quả
 
 | Bước | Kết quả | Bằng chứng |
 |---|---|---|
-| 1. Hạ tầng | ĐẠT; CHỜ: destroy rồi dựng lại | [step-01](evidence/step-01.md) |
+| 1. Hạ tầng | ĐANG LÀM: mục 3 đã sửa, cần chạy lại; CHỜ: destroy rồi dựng lại | [step-01](evidence/step-01.md) |
 | 2. GitLab | ĐẠT | [step-02](evidence/step-02.md) |
 | 3. K3s và runner | ĐẠT | [step-03](evidence/step-03.md) |
 | 4. Pipeline tới staging | ĐẠT | [step-04](evidence/step-04.md) |
 | 5. Production và rollback | ĐẠT | [step-05](evidence/step-05.md) |
-| 6. Giám sát | ĐẠT; CHỜ: cảnh báo ra ngoài | [step-06](evidence/step-06.md) |
+| 6. Giám sát | ĐANG LÀM: mục luật cảnh báo đã sửa, cần chạy lại; CHỜ: cảnh báo ra ngoài | [step-06](evidence/step-06.md) |
 | 7. Khôi phục | ĐẠT | [step-07](evidence/step-07.md) |
 | 8. Review app | ĐẠT | [step-08](evidence/step-08.md) |
 
-Output đầy đủ của lần nghiệm thu cuối: [verify-final.txt](evidence/verify-final.txt). Kịch bản
+Output đầy đủ của lần nghiệm thu gần nhất: [verify-latest.txt](evidence/verify-latest.txt). Kịch bản
 demo: [demo.txt](evidence/demo.txt).
 
 ## Số đo thật

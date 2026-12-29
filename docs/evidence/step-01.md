@@ -1,6 +1,6 @@
 # Bằng chứng bước 1: hạ tầng
 
-Kết quả đầy đủ của `make verify` (mục 1 đến 11) ở [verify-final.txt](verify-final.txt).
+Kết quả đầy đủ của `make verify` (mục 1 đến 11) ở [verify-latest.txt](verify-latest.txt).
 
 ## Thời gian đo được, ngày 2026-12-30
 

@@ -1,6 +1,6 @@
 # Bằng chứng bước 3: K3s và runner
 
-Nghiệm thu `scripts/verify/step-03.py`: [verify-final.txt](verify-final.txt). Test mở MR và
+Nghiệm thu `scripts/verify/step-03.py`: [verify-latest.txt](verify-latest.txt). Test mở MR và
 chạy pipeline thật trong project `platform/smoke-test`.
 
 | Loại test | Cách thử | Kết quả |
