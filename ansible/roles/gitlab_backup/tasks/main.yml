@@ -1,0 +1,87 @@
+---
+- name: Install packages
+  ansible.builtin.apt:
+    name: [age, unzip]
+    state: present
+
+- name: Download the AWS CLI
+  ansible.builtin.get_url:
+    url: "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-{{ gitlab_backup_awscli_version }}.zip"
+    dest: "/var/cache/awscli-{{ gitlab_backup_awscli_version }}.zip"
+    checksum: "sha256:{{ gitlab_backup_awscli_sha256 }}"
+    mode: "0644"
+
+- name: Create the AWS CLI unpack directory
+  ansible.builtin.file:
+    path: "/opt/awscli-{{ gitlab_backup_awscli_version }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Unpack the AWS CLI
+  ansible.builtin.unarchive:
+    src: "/var/cache/awscli-{{ gitlab_backup_awscli_version }}.zip"
+    dest: "/opt/awscli-{{ gitlab_backup_awscli_version }}"
+    remote_src: true
+    creates: "/opt/awscli-{{ gitlab_backup_awscli_version }}/aws/install"
+
+- name: Install the AWS CLI
+  ansible.builtin.command:
+    cmd: "/opt/awscli-{{ gitlab_backup_awscli_version }}/aws/install --update"
+    creates: "/usr/local/aws-cli/v2/{{ gitlab_backup_awscli_version }}/bin/aws"
+
+- name: Create the backup configuration directory
+  ansible.builtin.file:
+    path: /etc/gitlab-backup
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the public encryption key
+  ansible.builtin.copy:
+    src: "{{ gitlab_backup_config_dir }}/backup-age.pub"
+    dest: /etc/gitlab-backup/backup-age.pub
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configure the backup destination
+  ansible.builtin.copy:
+    dest: /etc/gitlab-backup/env
+    content: |
+      BACKUP_BUCKET={{ gitlab_backup_bucket }}
+      AWS_DEFAULT_REGION=us-east-1
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the backup script
+  ansible.builtin.copy:
+    src: gitlab-s3-backup
+    dest: /usr/local/sbin/gitlab-s3-backup
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the systemd units
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - gitlab-s3-backup.service
+    - gitlab-s3-backup.timer
+  notify: Reload systemd
+
+- name: Apply unit changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the daily timer
+  ansible.builtin.systemd_service:
+    name: gitlab-s3-backup.timer
+    state: started
+    enabled: true

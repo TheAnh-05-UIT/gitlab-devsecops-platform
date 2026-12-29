@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily GitLab backup
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+# VM hay bị tắt: lỡ giờ thì chạy bù sau khi bật, chờ GitLab khởi động xong.
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

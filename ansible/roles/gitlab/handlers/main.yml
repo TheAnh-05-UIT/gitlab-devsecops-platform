@@ -1,0 +1,12 @@
+---
+- name: Turn swap on
+  ansible.builtin.command: swapon --all
+  changed_when: true
+
+- name: Reconfigure GitLab
+  ansible.builtin.command: gitlab-ctl reconfigure
+  changed_when: true
+
+- name: Restart the GitLab web server
+  ansible.builtin.command: gitlab-ctl hup nginx
+  changed_when: true

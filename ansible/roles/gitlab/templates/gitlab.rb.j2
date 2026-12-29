@@ -1,0 +1,39 @@
+# {{ ansible_managed }}
+external_url 'https://gitlab.{{ gitlab_domain }}'
+registry_external_url 'https://registry.{{ gitlab_domain }}'
+
+letsencrypt['enable'] = false
+nginx['redirect_http_to_https'] = false
+nginx['ssl_protocols'] = 'TLSv1.2 TLSv1.3'
+
+gitlab_rails['store_initial_root_password'] = false
+gitlab_rails['time_zone'] = 'Asia/Ho_Chi_Minh'
+gitlab_rails['gravatar_enabled'] = false
+gitlab_rails['smtp_enable'] = false
+gitlab_rails['gitlab_email_enabled'] = false
+
+# Metadata của registry nằm cùng filesystem với image, nên một bản gitlab-backup
+# chứa đủ mọi thứ. Mặc định của GitLab 19 là database riêng, phải sao lưu riêng.
+registry['database'] = { 'enabled' => false }
+
+# File tạm trước khi mã hóa và đưa lên S3.
+gitlab_rails['backup_path'] = '/var/opt/gitlab/backups'
+gitlab_rails['backup_archive_permissions'] = 0600
+
+# Vừa với 8 GB RAM: tắt monitoring tích hợp và các dịch vụ không dùng.
+puma['worker_processes'] = 2
+sidekiq['concurrency'] = 10
+postgresql['shared_buffers'] = '512MB'
+prometheus_monitoring['enable'] = false
+alertmanager['enable'] = false
+prometheus['enable'] = false
+gitlab_kas['enable'] = false
+gitlab_pages['enable'] = false
+gitlab_rails['env'] = { 'MALLOC_CONF' => 'dirty_decay_ms:1000,muzzy_decay_ms:1000' }
+gitaly['env'] = {
+  'MALLOC_CONF' => 'dirty_decay_ms:1000,muzzy_decay_ms:1000',
+  'GITALY_COMMAND_SPAWN_MAX_PARALLEL' => '2'
+}
+
+# Cho phép kiểm /-/readiness từ chính VM.
+gitlab_rails['monitoring_whitelist'] = ['127.0.0.0/8', '::1/128', '{{ internal_dns_address }}/32']

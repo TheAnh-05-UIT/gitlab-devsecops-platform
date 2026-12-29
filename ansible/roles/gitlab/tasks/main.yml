@@ -1,0 +1,135 @@
+---
+- name: Create the swap file
+  ansible.builtin.command:
+    cmd: "{{ item }}"
+    creates: /swapfile
+  loop:
+    - "install -m 600 /dev/null /swapfile.new"
+    - "fallocate -l {{ gitlab_swap_mb }}M /swapfile.new"
+    - "mkswap /swapfile.new"
+    - "mv /swapfile.new /swapfile"
+
+- name: Enable the swap file
+  ansible.posix.mount:
+    path: none
+    src: /swapfile
+    fstype: swap
+    opts: sw
+    state: present
+  notify: Turn swap on
+
+- name: Prefer RAM over swap
+  ansible.posix.sysctl:
+    name: vm.swappiness
+    value: "10"
+    sysctl_file: /etc/sysctl.d/90-gitlab.conf
+
+- name: Apply swap now
+  ansible.builtin.meta: flush_handlers
+
+- name: Add the GitLab package repository
+  ansible.builtin.deb822_repository:
+    name: gitlab-ce
+    uris: https://packages.gitlab.com/gitlab/gitlab-ce/ubuntu/
+    suites: noble
+    components: main
+    signed_by: https://packages.gitlab.com/gitlab/gitlab-ce/gpgkey
+  register: gitlab_repository
+
+- name: Create the configuration directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /etc/gitlab, mode: "0775" }
+    - { path: /etc/gitlab/ssl, mode: "0700" }
+    - { path: /etc/gitlab/trusted-certs, mode: "0755" }
+
+- name: Install the server certificates
+  ansible.builtin.copy:
+    src: "{{ gitlab_config_dir }}/certs/{{ item.0 }}.{{ item.1 }}"
+    dest: "/etc/gitlab/ssl/{{ item.0 }}.{{ gitlab_domain }}.{{ item.1 }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ ['gitlab', 'registry'] | product(['crt', 'key']) | list }}"
+  loop_control:
+    label: "{{ item.0 }}.{{ item.1 }}"
+  diff: false
+  no_log: true
+  notify: Restart the GitLab web server
+
+- name: Trust the internal CA inside GitLab
+  ansible.builtin.copy:
+    src: "{{ gitlab_config_dir }}/ca/root-ca.crt"
+    dest: /etc/gitlab/trusted-certs/devsecops-internal-root-ca.crt
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reconfigure GitLab
+
+- name: Write gitlab.rb
+  ansible.builtin.template:
+    src: gitlab.rb.j2
+    dest: /etc/gitlab/gitlab.rb
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Reconfigure GitLab
+
+- name: Install GitLab
+  ansible.builtin.apt:
+    name: "gitlab-ce={{ gitlab_version }}"
+    state: present
+    update_cache: "{{ gitlab_repository is changed }}"
+    allow_change_held_packages: true
+  register: gitlab_install
+  until: gitlab_install is success
+  retries: 2
+  delay: 10
+
+- name: Hold the GitLab version
+  ansible.builtin.dpkg_selections:
+    name: gitlab-ce
+    selection: hold
+
+# Gói tự reconfigure ngay khi cài vì đã có gitlab.rb, và khi đó root nhận một mật khẩu
+# ngẫu nhiên không lưu ở đâu. Task tạo token bên dưới đặt lại mật khẩu.
+- name: Apply configuration changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait until GitLab is ready
+  ansible.builtin.uri:
+    url: "https://gitlab.{{ gitlab_domain }}/-/readiness"
+    ca_path: /etc/ssl/certs/ca-certificates.crt
+  register: gitlab_ready
+  until: gitlab_ready.status == 200
+  retries: 60
+  delay: 5
+
+- name: Check the automation token
+  ansible.builtin.uri:
+    url: "https://gitlab.{{ gitlab_domain }}/api/v4/user"
+    ca_path: /etc/ssl/certs/ca-certificates.crt
+    headers:
+      PRIVATE-TOKEN: "{{ gitlab_token }}"
+    status_code: [200, 401]
+  register: gitlab_token_check
+  no_log: true
+  vars: &token
+    gitlab_token: "{{ lookup('ansible.builtin.ini', 'GITLAB_ADMIN_TOKEN', type='properties', file=gitlab_config_dir + '/generated.env') }}"
+
+- name: Set the root password and create the automation token
+  when: gitlab_token_check.status != 200
+  ansible.builtin.command:
+    cmd: gitlab-rails runner -
+    stdin: "{{ lookup('ansible.builtin.file', 'automation-token.rb') }}"
+  environment:
+    AUTOMATION_TOKEN: "{{ gitlab_token }}"
+    ROOT_PASSWORD: "{{ lookup('ansible.builtin.ini', 'GITLAB_ROOT_PASSWORD', type='properties', file=gitlab_config_dir + '/generated.env') }}"
+  changed_when: true
+  no_log: true
+  vars: *token

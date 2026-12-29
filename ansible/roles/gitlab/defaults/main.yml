@@ -1,0 +1,5 @@
+---
+gitlab_version: 19.6.4-ce.0
+gitlab_domain: "{{ internal_dns_domain }}"
+gitlab_config_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/gitlab-devsecops-platform"
+gitlab_swap_mb: 4096

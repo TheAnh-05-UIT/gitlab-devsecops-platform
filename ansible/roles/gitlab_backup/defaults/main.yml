@@ -1,0 +1,5 @@
+---
+gitlab_backup_bucket: ""
+gitlab_backup_config_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/gitlab-devsecops-platform"
+gitlab_backup_awscli_version: 2.31.35
+gitlab_backup_awscli_sha256: 627ef29288817982534e9dd1c7c654d8d17923cc714e1f6bb819a3cc171bf176

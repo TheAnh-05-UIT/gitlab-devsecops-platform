@@ -1,0 +1,13 @@
+[Unit]
+Description=Encrypted GitLab backup to S3
+Wants=network-online.target
+After=network-online.target gitlab-runsvdir.service
+RequiresMountsFor=/var/opt/gitlab
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/gitlab-backup/env
+ExecStart=/usr/local/sbin/gitlab-s3-backup
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,60 @@
+#!/bin/bash
+# Sao lưu GitLab lên S3 thành ba phần đã mã hóa, tải ngược lại để kiểm.
+#   gitlab-data/<id>/data.tar.age            database, repo, image, artifact
+#   gitlab-config/<id>/gitlab-secrets.json.age
+#   gitlab-config/<id>/gitlab.rb.age
+#   gitlab-config/<id>/manifest.json         có manifest nghĩa là bản này đủ và đúng
+set -euo pipefail
+umask 077
+
+: "${BACKUP_BUCKET:?}"
+state=/var/lib/gitlab-backup
+backups=/var/opt/gitlab/backups
+key=/etc/gitlab-backup/backup-age.pub
+mkdir -p "$state"
+
+exec 9>"$state/lock"
+flock -n 9 || { echo "Đang có một bản backup khác chạy"; exit 1; }
+
+# Sau khi bật VM, GitLab cần vài phút mới sẵn sàng.
+for _ in $(seq 60); do
+  gitlab-ctl status >/dev/null 2>&1 && gitlab-psql -c 'select 1' >/dev/null 2>&1 && break
+  sleep 5
+done
+
+id="$(date -u +%Y%m%dT%H%M%SZ)"
+name="$id"
+tarball="$backups/${name}_gitlab_backup.tar"
+encrypted="$backups/$name.age"
+trap 'rm -f "$tarball" "$encrypted"' EXIT
+
+started=$SECONDS
+gitlab-backup create STRATEGY=copy BACKUP="$name" CRON=1
+
+parts='{}'
+# upload <file> <khóa S3>: mã hóa, tải lên, tải về so SHA-256.
+upload() {
+  local file="$1" target="$2" local_sum remote_sum
+  rm -f "$encrypted"
+  age -R "$key" -o "$encrypted" "$file"
+  local_sum="$(sha256sum <"$encrypted" | cut -d' ' -f1)"
+  aws s3 cp --only-show-errors "$encrypted" "s3://$BACKUP_BUCKET/$target"
+  remote_sum="$(aws s3 cp --only-show-errors "s3://$BACKUP_BUCKET/$target" - | sha256sum | cut -d' ' -f1)"
+  if [[ "$local_sum" != "$remote_sum" ]]; then
+    echo "SAI CHECKSUM: $target" >&2
+    exit 1
+  fi
+  parts="$(jq -c --arg k "$target" --arg s "$local_sum" '. + {($k): $s}' <<<"$parts")"
+  echo "Đã kiểm $target"
+}
+
+upload "$tarball" "gitlab-data/$id/data.tar.age"
+upload /etc/gitlab/gitlab-secrets.json "gitlab-config/$id/gitlab-secrets.json.age"
+upload /etc/gitlab/gitlab.rb "gitlab-config/$id/gitlab.rb.age"
+
+jq -n --arg id "$id" --argjson sha256 "$parts" --argjson seconds "$((SECONDS - started))" \
+  --arg version "$(dpkg-query -W -f '${Version}' gitlab-ce)" --argjson bytes "$(stat -c %s "$tarball")" \
+  '{id: $id, gitlab_version: $version, bytes: $bytes, seconds: $seconds, sha256: $sha256}' |
+  tee "$state/last-success.json" |
+  aws s3 cp --only-show-errors - "s3://$BACKUP_BUCKET/gitlab-config/$id/manifest.json"
+echo "Xong $id sau $((SECONDS - started)) giây"
