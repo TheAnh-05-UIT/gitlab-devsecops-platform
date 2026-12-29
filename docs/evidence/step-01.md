@@ -1,39 +1,26 @@
-# Nghiệm thu bước 1
+# Bằng chứng bước 1: hạ tầng
 
-## Mục 1 đến 10: `make verify`
+Kết quả đầy đủ của `make verify` (mục 1 đến 11) ở [verify-final.txt](verify-final.txt).
 
-- Ngày giờ:
-- Commit:
-- Kết quả:
+## Thời gian đo được, ngày 2026-12-30
 
-```
-(dán kết quả vào đây)
-```
+| Việc | Lệnh | Thời gian |
+|---|---|---|
+| Tạo 40 tài nguyên lần đầu | `make apply` | 1 phút 22 giây |
+| Cấu hình baseline 3 VM | `make configure` | 2 phút 59 giây |
 
-## Mục 11: reboot từng VM
+## Sự cố: `scripts/drills/step-01.sh`
 
-Trên mỗi VM ghi lại trước khi reboot, rồi `sudo reboot` và chạy lại:
+Mỗi VM có file đánh dấu trên đĩa dữ liệu, so IP riêng, UUID đĩa và file đó trước và sau.
 
-```bash
-hostname -I; findmnt -no TARGET,SOURCE,UUID /var/opt/gitlab /var/lib/postgresql
-```
-
-| VM | IP riêng trước | IP riêng sau | Mount trước (UUID) | Mount sau (UUID) | Đạt |
-|---|---|---|---|---|---|
-| gitlab | | | | | |
-| build-runner | | | không có đĩa dữ liệu | không có đĩa dữ liệu | |
-| k3s-1 | | | | | |
-
-## Mục 12: dựng lại từ đầu
-
-Destroy xóa cả đĩa dữ liệu. Chạy lần lượt `time make destroy`, `time make apply`,
-`make inventory`, `time make configure`, `make verify`.
-
-| Việc | Thời gian |
+| Thử | Kết quả |
 |---|---|
-| destroy | |
-| apply | |
-| configure | |
-| Tổng | |
+| Reboot cả 3 VM | Lên lại sau 35 giây; IP, UUID và dữ liệu giữ nguyên |
+| `make stop` | 40 giây |
+| `make start` | 256 giây, với cách chờ cũ (status check của EC2); IP riêng, UUID, dữ liệu và cả 2 Elastic IP giữ nguyên |
 
-- Kết quả `make verify` sau khi dựng lại:
+Sau đó `make start` được đổi sang chờ SSH thay cho status check.
+
+## CHỜ
+
+Destroy rồi dựng lại từ đầu: người dùng tự quyết định, vì lệnh đó xóa cả dữ liệu.

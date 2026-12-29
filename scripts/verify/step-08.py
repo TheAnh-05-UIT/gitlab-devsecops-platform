@@ -33,7 +33,7 @@ def open_mr(name):
     branch = f"review-{name}-{stamp}"
     commit = developer.commit(branch, f"test: review {name}", files)
     mrs[name] = mr = developer.open_mr(branch, f"Nghiệm thu review app: {name}")
-    pipeline = project.mr_pipeline(mr["iid"], commit["id"], 900)
+    pipeline = project.mr_pipeline(mr["iid"], commit["id"], 1200)
     assert pipeline["status"] == "success", project.failed_logs(pipeline["id"])
     mr["sha"] = commit["id"]
     return mr

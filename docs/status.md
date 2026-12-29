@@ -2,44 +2,29 @@
 
 Cập nhật: 2026-12-30. Trạng thái dùng: CHƯA LÀM, ĐANG LÀM, ĐẠT, KHÔNG ĐẠT, CHỜ.
 
-**Đang ở:** xong Chặng A, chờ người dùng làm danh sách bên dưới rồi nhắn "BẮT ĐẦU".
-Trên AWS mới có bucket state, còn thiếu versioning; `make bootstrap` sẽ sửa.
+**Đang ở:** xong cả 8 bước và phần Kết thúc. Báo cáo: [FINAL-REPORT.md](FINAL-REPORT.md).
 
 | Bước | Trạng thái | Ghi chú |
 |---|---|---|
-| 1. Hạ tầng | ĐANG LÀM | Code xong, test được phần không cần AWS. Chưa apply. Destroy rồi dựng lại: CHỜ, theo run-all.md |
-| 2. GitLab | CHƯA LÀM | |
-| 3. K3s và runner | CHƯA LÀM | |
-| 4. Staging | CHƯA LÀM | |
-| 5. Production | CHƯA LÀM | |
-| 6. Giám sát | CHƯA LÀM | |
-| 7. Khôi phục | CHƯA LÀM | |
-| 8. Review app | CHƯA LÀM | |
+| 1. Hạ tầng | ĐẠT | Trừ mục "destroy rồi dựng lại": CHỜ người dùng, vì sẽ xóa dữ liệu |
+| 2. GitLab | ĐẠT | |
+| 3. K3s và runner | ĐẠT | |
+| 4. Staging | ĐẠT | |
+| 5. Production | ĐẠT | |
+| 6. Giám sát | ĐẠT | Trừ mục "cảnh báo ra Telegram và heartbeat": CHỜ `secrets.env` |
+| 7. Khôi phục | ĐẠT | GitLab đang chạy trên `gitlab-2`, máy cũ đã tắt, còn nguyên |
+| 8. Review app | ĐẠT | |
 
 ## Việc người dùng làm tay
 
-Trước "BẮT ĐẦU":
-
-- [x] Cài make, shellcheck
-- [x] Tạo `terraform/envs/lab/terraform.tfvars`
-- [x] `scripts/create-ca.sh`
-- [ ] Cài age
-- [ ] `make bootstrap`
-- [ ] `scripts/issue-cert.sh`
-- [ ] `scripts/generate-secrets.sh`
-- [ ] Điền `secrets.env`, `scripts/check-secrets.sh --send` đạt (thiếu vẫn chạy được, bước 6 ghi CHỜ)
-- [ ] Sao lưu `~/.config/gitlab-devsecops-platform` ra nơi khác
-- [ ] Kiểm ngân sách, phiên lab còn thời gian, credentials còn hiệu lực
-
-Trong lúc chạy:
-
-- [ ] Gia hạn phiên lab và credentials khi hết hạn
-- [ ] Sửa `admin_cidr` nếu IP nhà đổi
-
-Sau khi xong:
-
+- [ ] Sao lưu lại `~/.config/gitlab-devsecops-platform` ra nơi khác: có thêm mật khẩu
+      database, Grafana và `gitlab-tokens.env`. Mất `backup-age.key` là mất mọi backup
+- [ ] Điền `secrets.env`, chạy `scripts/check-secrets.sh --send`, rồi `make configure`
 - [ ] Tin CA trên Windows, sửa file hosts theo [tls.md](tls.md)
-- [ ] Tự kiểm theo FINAL-REPORT, quyết định có destroy hay không
+- [ ] Quyết định giữ hay xóa máy cũ `gitlab`: 80 GB đĩa và một Elastic IP vẫn tính phí
+- [ ] Tự quyết định có chạy thử destroy rồi dựng lại hay không
+- [ ] Trước khi dùng thật: xóa hoặc khóa tài khoản `dev-test`, `maintainer-test`
+- [ ] Gia hạn phiên lab và credentials khi hết hạn; sửa `admin_cidr` nếu IP nhà đổi
 
 ## Quyết định
 
@@ -53,12 +38,31 @@ Sau khi xong:
 | 2026-12-30 | Backup PostgreSQL production đi qua GitLab rồi sang S3, theo [backup.md](backup.md) | k3s-1 không được gắn instance profile. Người dùng đồng ý, có điều kiện |
 | 2026-12-30 | Mã hóa mọi backup bằng age, bỏ mật khẩu mã hóa đối xứng | VM chỉ giữ khóa công khai nên không giải mã được backup |
 | 2026-12-30 | Thêm heartbeat thứ ba `db-backup`, chu kỳ 24 giờ và chờ thêm 2 giờ | Báo quá 26 giờ kể cả khi VM chết |
+| 2026-12-30 | GitLab 19.6.4, Runner 19.6.3 thay vì 19.7.0 vừa ra | Bản vá cuối của nhánh trước ổn định hơn |
+| 2026-12-30 | Registry giữ metadata trên filesystem | Một bản `gitlab-backup` chứa đủ mọi thứ |
+| 2026-12-30 | Không tự xóa backup trên S3 | run-all.md cấm xóa backup. Người dùng tự dọn |
+| 2026-12-30 | Tách runner cho MR và nhánh bảo vệ, tách runner build image | Mã của MR không dùng chung gì với nhánh bảo vệ |
+| 2026-12-30 | Build bằng BuildKit rootless, không privileged, không Docker socket | Build Runner chạy mã không tin cậy |
+| 2026-12-30 | Luật iptables cố định chặn pod ra internet | NetworkPolicy có hiệu lực trễ 1 đến 2 giây |
+| 2026-12-30 | Không dùng Alertmanager; báo động do heartbeat bên ngoài lo | Vẫn báo được khi K3s hoặc cả VM chết; pod không cần ra internet |
+| 2026-12-30 | Số liệu của VM gitlab đi qua cổng 443, build-runner không có số liệu | Không mở thêm cổng |
+| 2026-12-30 | Review app dùng chung một namespace, mỗi MR một release | Runner không cần quyền tạo namespace ở cấp cluster |
+| 2026-12-30 | Máy khôi phục dùng Elastic IP riêng, không chuyển IP của máy cũ | Chuyển IP là thao tác thay thế, bị phần chặn của `make apply` từ chối |
+| 2026-12-30 | Artifact chứa image giữ 2 giờ | Backup GitLab lên 2,0 GB chủ yếu vì artifact |
 | 2026-12-30 | Chấp nhận rủi ro LabInstanceProfile trên VM gitlab | Người dùng quyết định, xem mục Rủi ro |
 
 ## Rủi ro đã biết
 
 - **LabInstanceProfile trên VM gitlab (đã chấp nhận).** Chi tiết và cách giảm nhẹ ở
   [aws-limits.md](aws-limits.md).
+- Trong 1 đến 2 giây đầu, pod mới vẫn gọi được địa chỉ nội bộ trước khi NetworkPolicy có
+  hiệu lực. Lớp chặn lúc đó là mật khẩu và `pg_hba.conf`.
+- Các review app dùng chung namespace nên có đường mạng tới nhau.
+- Mã của MR đọc được token kéo image của namespace review: chỉ đọc, chỉ image của app.
+- K3s, production và PostgreSQL cùng ở một VM. Mất k3s-1 là mất production cho tới khi
+  khôi phục từ S3.
+- Token `s3-relay` và token của tài khoản thử nghiệm hết hạn sau 180 ngày;
+  chạy `make configure` sẽ cấp lại.
 - Backup trên S3 không khóa chống xóa được, vì Object Lock bị cấm.
 - Phiên lab hết hạn thì VM tắt và credentials mất hiệu lực giữa chừng.
 - `terraform/bootstrap/terraform.tfstate` là state cũ, không còn được dùng. Người dùng

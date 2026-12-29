@@ -43,9 +43,10 @@ def snapshot(host):
                 data["nhánh và tag"][name, kind, ref["name"]] = ref["commit"]["id"]
         for mr in everything(gl, f"{api}/merge_requests", state="all"):
             data["MR"][name, mr["iid"]] = (mr["state"], mr["sha"], mr["title"])
-        for pipeline in everything(gl, f"{api}/pipelines"):
-            data["pipeline"][name, pipeline["id"]] = (pipeline["status"], pipeline["sha"])
+        # Project tắt CI thì không có pipeline và biến.
         if project["builds_access_level"] != "disabled":
+            for pipeline in everything(gl, f"{api}/pipelines"):
+                data["pipeline"][name, pipeline["id"]] = (pipeline["status"], pipeline["sha"])
             for variable in everything(gl, f"{api}/variables"):
                 # So giá trị bằng hàm băm để không bao giờ in ra.
                 value = hashlib.sha256((variable["value"] or "").encode()).hexdigest()

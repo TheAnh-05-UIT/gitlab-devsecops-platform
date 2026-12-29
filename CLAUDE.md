@@ -10,7 +10,8 @@ không thiết kế lại. Thấy vấn đề thì ghi ra và hỏi.
 
 | VM | IP riêng | Vai trò |
 |---|---|---|
-| gitlab | 10.20.10.10 | GitLab CE, Registry |
+| gitlab-2 | 10.20.10.20 | GitLab CE, Registry. Máy đang phục vụ |
+| gitlab | 10.20.10.10 | Máy cũ, đã tắt từ bước 7, giữ lại. Không bật, không xóa |
 | build-runner | 10.20.20.10 | Chạy job build, KHÔNG tin cậy |
 | k3s-1 | 10.20.30.10 | K3s một node, PostgreSQL production |
 
@@ -105,4 +106,6 @@ Việc cần quyền bị cấm: ghi là CHỜ trong docs/status.md, không lác
 - `scripts/tests/`: test cho script, chạy trong `make verify`
 - `scripts/check-secrets.sh`: kiểm secret đã điền chưa mà không in ra
 - `make inventory`, `make configure`: sinh inventory, chạy Ansible
-- `make verify`: nghiệm thu, in PASS hoặc FAIL từng mục
+- `make verify`: nghiệm thu, in PASS, FAIL hoặc CHỜ từng mục
+- Trong script, "gitlab" là máy GitLab đang phục vụ (`active_gitlab` trong
+  `terraform/envs/lab/main.tf`); "vm:gitlab" là đúng VM tên đó. Khôi phục: docs/restore.md

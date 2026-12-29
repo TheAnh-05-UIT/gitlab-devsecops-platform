@@ -18,7 +18,7 @@ wait_ready() {
 last_backup() { vm_ssh gitlab 'sudo jq -r .id /var/lib/gitlab-backup/last-success.json'; }
 
 echo "== Giết tiến trình Puma, PostgreSQL và Registry"
-vm_ssh gitlab 'sudo pkill -9 -f "^puma"; sudo pkill -9 -f "embedded/bin/postgres"; sudo pkill -9 -f "embedded/bin/registry"; true'
+vm_ssh gitlab 'sudo pkill -9 -f "^[p]uma"; sudo pkill -9 -f "[e]mbedded/bin/postgres"; sudo pkill -9 -f "[e]mbedded/bin/registry"; true'
 sleep 2
 echo "Tự phục hồi sau $(wait_ready 300) giây"
 check "$(ready)" 200 "GitLab tự phục hồi sau khi tiến trình bị giết"

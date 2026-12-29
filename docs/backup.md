@@ -1,7 +1,7 @@
 # Backup
 
-Trạng thái: thiết kế đã được người dùng duyệt ngày 2026-12-30, **chưa triển khai**.
-GitLab làm ở bước 2, PostgreSQL production ở bước 5, thử khôi phục ở bước 7.
+Trạng thái: đã triển khai và thử đủ 8 điều kiện, trừ phần báo ra ngoài của điều kiện 8 đang
+CHỜ URL heartbeat. Kết quả: [step-05](evidence/step-05.md), [step-07](evidence/step-07.md).
 
 ## Khóa mã hóa
 

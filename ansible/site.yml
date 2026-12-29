@@ -25,6 +25,11 @@
   gather_facts: false
   roles:
     - role: gitlab
+  tasks:
+    - name: Install the tools needed to restore from S3
+      ansible.builtin.import_role:
+        name: gitlab_backup
+        tasks_from: tools
 
 # Máy đang được khôi phục không được backup đè lên dữ liệu thật, cũng không báo là khỏe.
 - name: Configure backup and self-check on the active GitLab

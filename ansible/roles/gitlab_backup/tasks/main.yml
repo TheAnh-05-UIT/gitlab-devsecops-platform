@@ -1,35 +1,6 @@
 ---
-- name: Install packages
-  ansible.builtin.apt:
-    name: [age, unzip]
-    state: present
-
-- name: Download the AWS CLI
-  ansible.builtin.get_url:
-    url: "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-{{ gitlab_backup_awscli_version }}.zip"
-    dest: "/var/cache/awscli-{{ gitlab_backup_awscli_version }}.zip"
-    checksum: "sha256:{{ gitlab_backup_awscli_sha256 }}"
-    mode: "0644"
-
-- name: Create the AWS CLI unpack directory
-  ansible.builtin.file:
-    path: "/opt/awscli-{{ gitlab_backup_awscli_version }}"
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-
-- name: Unpack the AWS CLI
-  ansible.builtin.unarchive:
-    src: "/var/cache/awscli-{{ gitlab_backup_awscli_version }}.zip"
-    dest: "/opt/awscli-{{ gitlab_backup_awscli_version }}"
-    remote_src: true
-    creates: "/opt/awscli-{{ gitlab_backup_awscli_version }}/aws/install"
-
-- name: Install the AWS CLI
-  ansible.builtin.command:
-    cmd: "/opt/awscli-{{ gitlab_backup_awscli_version }}/aws/install --update"
-    creates: "/usr/local/aws-cli/v2/{{ gitlab_backup_awscli_version }}/bin/aws"
+- name: Install the backup tools
+  ansible.builtin.import_tasks: tools.yml
 
 - name: Create the backup configuration directory
   ansible.builtin.file:

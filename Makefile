@@ -51,14 +51,14 @@ configure: ## Cấu hình các VM bằng Ansible, rồi cấu hình bên trong G
 verify: ## Nghiệm thu mọi bước đã làm
 	@scripts/verify.sh
 
-stop: ## Tắt 3 VM để tiết kiệm, giữ đĩa và Elastic IP
+stop: ## Tắt các VM để tiết kiệm, giữ đĩa và Elastic IP
 	@eval "$$($(TF) output -json | jq -r '@sh "p=\(.aws.value.profile) r=\(.aws.value.region) ids=\([.vms.value[].instance_id] | join(" "))"')"; \
 	aws ec2 stop-instances --profile "$$p" --region "$$r" --instance-ids $$ids --query 'StoppingInstances[].[InstanceId,CurrentState.Name]' --output text; \
 	aws ec2 wait instance-stopped --profile "$$p" --region "$$r" --instance-ids $$ids; \
 	echo "Đã tắt."
 
 # IP public của build-runner đổi sau mỗi lần tắt, nên phải cập nhật state và inventory.
-start: ## Bật 3 VM, cập nhật IP public và inventory
+start: ## Bật các VM, cập nhật IP public và inventory
 	@eval "$$($(TF) output -json | jq -r '@sh "p=\(.aws.value.profile) r=\(.aws.value.region) ids=\([.vms.value[].instance_id] | join(" "))"')"; \
 	aws ec2 start-instances --profile "$$p" --region "$$r" --instance-ids $$ids --query 'StartingInstances[].[InstanceId,CurrentState.Name]' --output text; \
 	aws ec2 wait instance-running --profile "$$p" --region "$$r" --instance-ids $$ids

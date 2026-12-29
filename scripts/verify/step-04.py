@@ -49,7 +49,7 @@ def tags(repository):
 
 def blocked(mr, sha, job, evidence):
     """Pipeline hỏng đúng ở job cần hỏng, và không job nào từ publish trở đi được chạy."""
-    pipeline = project.mr_pipeline(mr["iid"], sha, 600)
+    pipeline = project.mr_pipeline(mr["iid"], sha, 1200)
     jobs = project.jobs(pipeline["id"])
     assert pipeline["status"] == "failed", pipeline["status"]
     failed = [name for name, item in jobs.items() if item["status"] == "failed"]
@@ -82,7 +82,7 @@ def vulnerable_image():
 
 def good_mr():
     mr, sha = open_mr("good", {"docs/verify.md": stamp})
-    pipeline = project.mr_pipeline(mr["iid"], sha, 600)
+    pipeline = project.mr_pipeline(mr["iid"], sha, 1200)
     assert pipeline["status"] == "success", project.failed_logs(pipeline["id"])
     jobs = project.jobs(pipeline["id"])
     assert not {"staging", "production"} & set(jobs), sorted(jobs)

@@ -198,20 +198,31 @@ for host in "${hosts[@]}"; do
   fi
 done
 
-# Từ bước 2, mỗi bước một file. Chạy lần lượt vì chúng dùng chung GitLab.
+# Từ bước 2, mỗi bước một file. Bước 4 và 8 cùng cần Build Runner cho nhiều MR nên chạy
+# sau, để bước 3 kiểm được rằng runner đang rảnh mà vẫn không nhận job trái phép.
 pending=0
-for step in "$repo"/scripts/verify/step-*; do
-  [[ -x "$step" ]] || continue
-  "$step" 2>&1 | tee "$work/step.log"
-  status="${PIPESTATUS[0]}"
-  bad="$(grep -c '^FAIL' "$work/step.log")"
-  # Script chết mà không báo FAIL nào thì vẫn phải tính là hỏng.
-  if [[ "$status" -ne 0 && "$bad" -eq 0 ]]; then
-    report "?" 1 "$(basename "$step") dừng bất thường"
-  fi
-  failures=$((failures + bad))
-  pending=$((pending + $(grep -c '^CHỜ' "$work/step.log")))
-done
+# steps <tên...>: chạy cùng lúc, in lần lượt.
+steps() {
+  local step file bad
+  for step in "$@"; do
+    file="$repo/scripts/verify/$step.py"
+    [[ -x "$file" ]] && run "$step" "$file"
+  done
+  wait
+  for step in "$@"; do
+    [[ -e "$work/$step.log" ]] || continue
+    cat "$work/$step.log"
+    bad="$(grep -c '^FAIL' "$work/$step.log")"
+    # Script chết mà không báo FAIL nào thì vẫn phải tính là hỏng.
+    if [[ "$(rc "$step")" -ne 0 && "$bad" -eq 0 ]]; then
+      report "?" 1 "$step dừng bất thường"
+    fi
+    failures=$((failures + bad))
+    pending=$((pending + $(grep -c '^CHỜ' "$work/$step.log")))
+  done
+}
+steps step-02 step-03 step-05 step-06
+steps step-04 step-07 step-08
 
 echo
 [[ "$pending" -eq 0 ]] || echo "$pending mục CHỜ, không tính là đạt."

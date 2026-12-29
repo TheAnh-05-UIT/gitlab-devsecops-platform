@@ -4,11 +4,15 @@ groups:
       - alert: GitLabDown
         expr: min(self_check_ok{check=~"gitlab|registry"}) == 0 or up{job="gitlab"} == 0
         for: 1m
+        # Số liệu tự kiểm cập nhật mỗi phút: chỉ báo hết khi đã ổn qua hơn một chu kỳ.
+        keep_firing_for: 2m
         labels: { severity: critical }
         annotations: { summary: GitLab hoặc Registry không trả lời }
       - alert: ProductionDown
         expr: self_check_ok{check="production"} == 0 or up{job="k3s-1"} == 0
         for: 1m
+        # Số liệu tự kiểm cập nhật mỗi phút: chỉ báo hết khi đã ổn qua hơn một chu kỳ.
+        keep_firing_for: 2m
         labels: { severity: critical }
         annotations: { summary: Ứng dụng production không trả lời }
       - alert: SelfCheckStale

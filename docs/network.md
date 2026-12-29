@@ -4,7 +4,7 @@ VPC `10.20.0.0/16`, một AZ, có Internet Gateway, không có NAT Gateway.
 
 | Subnet | CIDR | VM | IP public |
 |---|---|---|---|
-| gitlab | 10.20.10.0/24 | gitlab, 10.20.10.10 | Elastic IP |
+| gitlab | 10.20.10.0/24 | gitlab-2, 10.20.10.20 (đang phục vụ); gitlab, 10.20.10.10 (đã tắt từ bước 7) | Elastic IP |
 | build | 10.20.20.0/24 | build-runner, 10.20.20.10 | Tự cấp, đổi sau mỗi lần stop/start |
 | k3s | 10.20.30.0/24 | k3s-1, 10.20.30.10 | Elastic IP |
 
@@ -35,8 +35,8 @@ Hệ quả có chủ đích:
 
 | Nguồn | Cổng | Đích | Lý do |
 |---|---|---|---|
-| Cả 3 VM | 80 | 0.0.0.0/0 | Kho apt |
-| Cả 3 VM | 443 | 0.0.0.0/0 | Tải gói, image, và gọi gitlab |
+| Mọi VM | 80 | 0.0.0.0/0 | Kho apt |
+| Mọi VM | 443 | 0.0.0.0/0 | Tải gói, image, và gọi gitlab |
 
 Mọi cổng khác đều bị chặn, ví dụ DNS và NTP công cộng, SMTP. Security group không
 lọc các dịch vụ nội bộ sau của AWS nên không cần rule:
@@ -51,8 +51,8 @@ lọc các dịch vụ nội bộ sau của AWS nên không cần rule:
 
 | Tên | IP |
 |---|---|
-| gitlab.devsecops.internal | 10.20.10.10 |
-| registry.devsecops.internal | 10.20.10.10 |
+| gitlab.devsecops.internal | 10.20.10.20 |
+| registry.devsecops.internal | 10.20.10.20 |
 | *.apps.devsecops.internal | 10.20.30.10 |
 
 Learner Lab không cho tạo Route 53 zone (`route53:CreateHostedZone` bị từ chối

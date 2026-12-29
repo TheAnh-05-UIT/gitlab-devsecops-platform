@@ -3,9 +3,9 @@ locals {
 
   # VM GitLab đang phục vụ. Tên miền nội bộ, Ansible và mọi script đi theo giá trị này.
   # Đổi máy theo docs/restore.md.
-  active_gitlab = "gitlab"
+  active_gitlab = "gitlab-2"
   # Đã thay thế: tắt nhưng giữ lại, make start không bật và Ansible không cấu hình.
-  retired_vms = []
+  retired_vms = ["gitlab"]
 
   vms = {
     gitlab = {

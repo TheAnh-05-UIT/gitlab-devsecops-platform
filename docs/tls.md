@@ -65,14 +65,14 @@ xóa "DevSecOps Internal Root CA".
 Máy bạn không dùng DNS nội bộ nên phải khai tên bằng tay. Lấy hai Elastic IP:
 
 ```bash
-terraform -chdir=terraform/envs/lab output -json vms | jq -r '.gitlab.public_ip, ."k3s-1".public_ip'
+jq -r '.all as $a | $a.hosts[$a.children.gitlab_active.hosts | keys[0], "k3s-1"].ansible_host' ansible/inventory/hosts.json
 ```
 
 Mở Notepad bằng quyền quản trị, sửa `C:\Windows\System32\drivers\etc\hosts`:
 
 ```
 <EIP gitlab>  gitlab.devsecops.internal registry.devsecops.internal
-<EIP k3s-1>   test.apps.devsecops.internal
+<EIP k3s-1>   event-registration.apps.devsecops.internal event-registration-staging.apps.devsecops.internal grafana.apps.devsecops.internal
 ```
 
 - File hosts không hỗ trợ wildcard: mỗi app mới dưới `*.apps` cần thêm một tên.
