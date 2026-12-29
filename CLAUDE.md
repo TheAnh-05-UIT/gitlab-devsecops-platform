@@ -46,6 +46,9 @@ rồi làm tiếp từ chỗ dở.
   bước 2, để backup ra S3).
 - Lab không cho tạo Route 53 zone. `enable_private_dns = false`, phân giải
   devsecops.internal bằng dnsmasq trên từng VM (role `internal_dns`).
+- SCP cấm đọc và ghi S3 Object Lock, nên không dùng resource hay data source
+  `aws_s3_bucket` của Terraform. Mọi bucket tạo bằng scripts/ensure-bucket.sh. Chi
+  tiết: docs/aws-limits.md.
 - Hạn mức 5 Elastic IP và 5 VPC, dùng chung với dự án khác. Không đụng tài
   nguyên không có tag Project của repo này.
 
@@ -74,6 +77,7 @@ Không được, trong mọi trường hợp:
 - Đọc hoặc in secret: ~/.aws, terraform.tfvars, file state, mọi thứ trong
   ~/.config/gitlab-devsecops-platform. Script tự nạp qua scripts/lib/secrets.sh,
   không in ra log. Task Ansible chạm vào secret phải có no_log.
+- Đọc hoặc xóa terraform/bootstrap/terraform.tfstate: state cũ của người dùng.
 - Commit secret, state, tfvars thật, private key, inventory sinh ra.
 - Đụng tài nguyên của dự án khác.
 - Bỏ test, nới điều kiện nghiệm thu, hoặc ghi số liệu không đo thật.
@@ -85,6 +89,8 @@ Việc cần quyền bị cấm: ghi là CHỜ trong docs/status.md, không lác
 - Commit nhỏ, Conventional Commits. pre-commit có Gitleaks, không dùng --no-verify.
 - Rule nội bộ tham chiếu security group, không dùng CIDR.
 - IP và tên miền chỉ khai báo ở Terraform. Ansible lấy qua inventory sinh ra.
+- Backup mã hóa bằng khóa công khai age; VM không giữ khóa giải mã. Điều kiện của
+  backup database: docs/backup.md.
 - Playbook phải idempotent: chạy lần hai changed=0.
 - Tài liệu viết tiếng Việt. Tên biến, tên resource và commit viết tiếng Anh.
 

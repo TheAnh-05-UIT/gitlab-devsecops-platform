@@ -3,7 +3,7 @@
 Cập nhật: 2026-12-30. Trạng thái dùng: CHƯA LÀM, ĐANG LÀM, ĐẠT, KHÔNG ĐẠT, CHỜ.
 
 **Đang ở:** xong Chặng A, chờ người dùng làm danh sách bên dưới rồi nhắn "BẮT ĐẦU".
-Chưa có tài nguyên nào trên AWS.
+Trên AWS mới có bucket state, còn thiếu versioning; `make bootstrap` sẽ sửa.
 
 | Bước | Trạng thái | Ghi chú |
 |---|---|---|
@@ -20,15 +20,16 @@ Chưa có tài nguyên nào trên AWS.
 
 Trước "BẮT ĐẦU":
 
-- [ ] Cài make, shellcheck
-- [ ] Tạo `terraform/envs/lab/terraform.tfvars`
-- [ ] `scripts/create-ca.sh`
+- [x] Cài make, shellcheck
+- [x] Tạo `terraform/envs/lab/terraform.tfvars`
+- [x] `scripts/create-ca.sh`
+- [ ] Cài age
+- [ ] `make bootstrap`
 - [ ] `scripts/issue-cert.sh`
 - [ ] `scripts/generate-secrets.sh`
 - [ ] Điền `secrets.env`, `scripts/check-secrets.sh --send` đạt (thiếu vẫn chạy được, bước 6 ghi CHỜ)
-- [ ] `make bootstrap`
 - [ ] Sao lưu `~/.config/gitlab-devsecops-platform` ra nơi khác
-- [ ] Kiểm ngân sách, bắt đầu phiên lab mới, cập nhật credentials
+- [ ] Kiểm ngân sách, phiên lab còn thời gian, credentials còn hiệu lực
 
 Trong lúc chạy:
 
@@ -48,12 +49,17 @@ Sau khi xong:
 | 2026-12-30 | `make apply` cũng dừng khi có resource đã mất ngoài Terraform | Nếu không, apply sẽ lặng lẽ tạo đĩa trống thay đĩa đã mất |
 | 2026-12-30 | `make start` dùng chung phần chặn đó, không hỏi yes | Cần chạy không có người; `-refresh-only` chỉ cập nhật state |
 | 2026-12-30 | Hai URL heartbeat: gitlab và production | Một URL chung thì không biết bên nào hỏng |
-| 2026-12-30 | Dự kiến: k3s-1 mã hóa bản dump rồi đẩy lên GitLab (Package Registry, cổng 443), VM gitlab chép sang S3 | k3s-1 không được gắn instance profile nên không ghi thẳng S3 được. Chờ người dùng xác nhận |
+| 2026-12-30 | Bucket S3 tạo bằng `scripts/ensure-bucket.sh`, bỏ `terraform/bootstrap` | SCP cấm đọc Object Lock mà AWS provider luôn đọc, xem [aws-limits.md](aws-limits.md). Người dùng yêu cầu |
+| 2026-12-30 | Backup PostgreSQL production đi qua GitLab rồi sang S3, theo [backup.md](backup.md) | k3s-1 không được gắn instance profile. Người dùng đồng ý, có điều kiện |
+| 2026-12-30 | Mã hóa mọi backup bằng age, bỏ mật khẩu mã hóa đối xứng | VM chỉ giữ khóa công khai nên không giải mã được backup |
+| 2026-12-30 | Thêm heartbeat thứ ba `db-backup`, chu kỳ 24 giờ và chờ thêm 2 giờ | Báo quá 26 giờ kể cả khi VM chết |
+| 2026-12-30 | Chấp nhận rủi ro LabInstanceProfile trên VM gitlab | Người dùng quyết định, xem mục Rủi ro |
 
 ## Rủi ro đã biết
 
-- LabInstanceProfile dùng LabRole, quyền rất rộng (gồm cả xóa EC2 trong account).
-  Ai chiếm được VM gitlab sẽ có quyền đó. Lab không cho tạo role hẹp hơn. Giảm nhẹ:
-  IMDSv2, hop limit 1, nên container không lấy được credentials.
+- **LabInstanceProfile trên VM gitlab (đã chấp nhận).** Chi tiết và cách giảm nhẹ ở
+  [aws-limits.md](aws-limits.md).
+- Backup trên S3 không khóa chống xóa được, vì Object Lock bị cấm.
 - Phiên lab hết hạn thì VM tắt và credentials mất hiệu lực giữa chừng.
-- State của bootstrap chỉ nằm trên máy người dùng.
+- `terraform/bootstrap/terraform.tfstate` là state cũ, không còn được dùng. Người dùng
+  tự quyết định giữ hay xóa.
