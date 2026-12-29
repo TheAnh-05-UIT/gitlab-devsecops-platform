@@ -4,7 +4,6 @@ SHELL := /bin/bash
 MAKEFLAGS += --no-print-directory
 
 LAB       := terraform/envs/lab
-BOOTSTRAP := terraform/bootstrap
 TF        := terraform -chdir=$(LAB)
 PLANFILE  := lab.tfplan
 PLAYBOOK  := cd ansible && ansible-playbook site.yml
@@ -20,12 +19,9 @@ $(LAB)/terraform.tfvars:
 $(LAB)/backend.hcl:
 	@echo "Thiếu $@. Hãy chạy make bootstrap." >&2; exit 1
 
-# Dùng chung tfvars với envs/lab nên Terraform cảnh báo về biến thừa, bỏ qua được.
-bootstrap: | $(LAB)/terraform.tfvars ## Tạo bucket chứa state (một lần), cấu hình backend
-	terraform -chdir=$(BOOTSTRAP) init -input=false
-	terraform -chdir=$(BOOTSTRAP) apply -compact-warnings -var-file=$(CURDIR)/$(LAB)/terraform.tfvars
-	terraform -chdir=$(BOOTSTRAP) output -raw backend_config > $(LAB)/backend.hcl.tmp
-	mv $(LAB)/backend.hcl.tmp $(LAB)/backend.hcl
+# Dùng script thay cho Terraform vì SCP của lab, xem docs/aws-limits.md. Chạy lại được.
+bootstrap: | $(LAB)/terraform.tfvars ## Tạo hoặc dùng lại bucket chứa state, cấu hình backend
+	scripts/ensure-bucket.sh state
 	$(TF) init -input=false -backend-config=backend.hcl
 
 plan: | $(LAB)/terraform.tfvars $(LAB)/backend.hcl ## Xem thay đổi hạ tầng

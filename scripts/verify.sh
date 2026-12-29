@@ -105,6 +105,8 @@ run fmt terraform fmt -check -recursive "$repo/terraform"
 run validate terraform -chdir="$lab" validate -no-color
 run lint lint
 run guard "$repo/scripts/tests/test-apply-guard.sh"
+run bucket_test "$repo/scripts/tests/test-ensure-bucket.sh"
+run bucket "$repo/scripts/ensure-bucket.sh" --check state
 run plan terraform -chdir="$lab" plan -input=false -no-color -lock=false -detailed-exitcode
 run gitleaks gitleaks git --no-banner --no-color --redact --log-opts=--all "$repo"
 
@@ -122,6 +124,8 @@ report 1 "$(rc fmt)" "terraform fmt -check" "$(log fmt)"
 report 1 "$(rc validate)" "terraform validate" "$(log validate)"
 report 1 "$(rc lint)" "ansible-lint" "$(log lint)"
 report 1 "$(rc guard)" "make apply chặn plan có xóa hoặc thay thế" "$(log guard)"
+report 1 "$(rc bucket_test)" "test script tạo bucket" "$(log bucket_test)"
+report 1 "$(rc bucket)" "bucket state đúng cấu hình" "$(log bucket)"
 
 report 2 "$(rc plan)" "terraform plan không có thay đổi" "$(log plan)"
 
