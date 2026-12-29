@@ -1,0 +1,7 @@
+# gitleaks-system dùng gitleaks đã cài trên máy, không cần Go để build.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks-system
+        pass_filenames: false

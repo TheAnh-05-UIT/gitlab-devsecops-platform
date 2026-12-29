@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "ask": ["Bash(git push *)"],
+    "deny": [
+      "Bash(terraform apply *)", "Bash(terraform destroy *)",
+      "Bash(terraform * apply *)", "Bash(terraform * destroy *)",
+      "Bash(make bootstrap *)", "Bash(make apply *)", "Bash(make destroy *)",
+      "Read(~/.aws/**)",
+      "Read(~/.config/gitlab-devsecops-platform/ca/**)",
+      "Read(terraform.tfvars)", "Read(*.tfstate)"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+crash.log
+crash.*.log
+backend.hcl
+
+# Ansible (sinh từ terraform output)
+ansible/inventory/
+ansible/.known_hosts*
+ansible/.ansible/
+.ansible/
+
+# Khóa và chứng chỉ
+*.key
+*.pem
+*.p12
+*.pfx
+id_*
+
+# Máy cá nhân
+.env
+.env.*
+.claude/settings.local.json
