@@ -1,0 +1,20 @@
+# Chép thành terraform.tfvars (đã gitignore) rồi sửa.
+
+aws_profile = "aws-academy"
+
+# IP public của bạn: curl -4 https://checkip.amazonaws.com
+# IP nhà mạng có thể đổi. Khi SSH bị timeout, sửa dòng này rồi make apply.
+admin_cidr = "203.0.113.7/32"
+
+ssh_public_key_path = "~/.ssh/gitlab-devsecops.pub"
+
+# Các biến dưới đây có sẵn mặc định:
+# region             = "us-east-1"
+# az                 = "us-east-1a"
+# project_name       = "gitlab-devsecops-platform"
+# enable_private_dns = false
+# instance_types = {
+#   gitlab       = "m5.large"
+#   build_runner = "t3.medium"
+#   k3s_1        = "t3.large"
+# }
