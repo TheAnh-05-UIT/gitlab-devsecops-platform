@@ -30,6 +30,6 @@ hơn, nhưng dễ hủy nhầm một bản khởi động chậm.
 | 5. Kiểm checksum sau khi lên S3 | Sửa một byte: báo `SAI CHECKSUM` |
 | 6. Dọn bản cũ trên GitLab | Còn tối đa 3 bản, chỉ dọn bản đã có trên S3 |
 | 7. Khôi phục không cần GitLab | Dừng GitLab, khôi phục từ S3 trong 33 giây |
-| 8. Cảnh báo quá 26 giờ | Luật `BackupTooOld` trong Prometheus đã có. Báo ra ngoài: CHỜ URL heartbeat |
+| 8. Cảnh báo quá 26 giờ | Luật `BackupTooOld` trong Prometheus đã có. Heartbeat ra ngoài đã bật, xem [step-06](step-06.md); chưa thử để quá 26 giờ |
 
 506 giây là do hai timer 5 phút nối tiếp nhau. Sau bài thử, cả hai được rút xuống 2 phút.

@@ -22,8 +22,9 @@ hóa và khôi phục đã diễn tập.
 Mỗi ô là một VM đang chạy. Máy GitLab cũ (`gitlab`) đã tắt từ lần diễn tập khôi phục, còn giữ
 đĩa. build-runner chạy mã không tin cậy nên không có đường nào tới k3s-1.
 
-**Chưa có cảnh báo ra ngoài:** sự cố chỉ hiện trên Grafana cho tới khi điền URL heartbeat vào
-`secrets.env`, xem [secrets.env.example](secrets.env.example).
+**Cảnh báo ra ngoài:** mỗi VM tự kiểm dịch vụ của mình và gửi heartbeat tới healthchecks.io; im
+lặng quá hạn thì có email. `make stop` cũng làm heartbeat im lặng, nên hãy Pause ba check trước
+khi tắt nếu không muốn nhận email. Cách cài: [secrets.env.example](secrets.env.example).
 
 ## Luồng giao hàng
 

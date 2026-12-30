@@ -2,11 +2,11 @@
 
 Ngày 2026-12-30. Lệnh kiểm lại toàn bộ: `make verify`.
 
-Nghiệm thu cuối ngày 2026-12-30: `make verify` có 103 mục PASS, 0 FAIL, 1 CHỜ; demo đạt đủ 5
-cảnh; `make plan` không có thay đổi; Gitleaks sạch ở cả hai repo.
+Nghiệm thu cuối ngày 2026-12-30: `make verify` có 106 mục PASS, 0 FAIL, 0 CHỜ (chạy lại lúc 13:15
+sau khi bật heartbeat); demo đạt đủ 5 cảnh; `make plan` không có thay đổi; Gitleaks sạch ở cả hai repo.
 
-Còn hai việc CHỜ người dùng: destroy rồi dựng lại (sẽ xóa dữ liệu), và cảnh báo ra ngoài
-(thiếu URL heartbeat).
+Cảnh báo ra ngoài đã bật qua healthchecks.io và email; người dùng đã thử tay với GitLab và
+production. Còn một việc CHỜ người dùng: destroy rồi dựng lại, vì sẽ xóa dữ liệu.
 
 ## Kết quả
 
@@ -17,7 +17,7 @@ Còn hai việc CHỜ người dùng: destroy rồi dựng lại (sẽ xóa dữ
 | 3. K3s và runner | ĐẠT | [step-03](evidence/step-03.md) |
 | 4. Pipeline tới staging | ĐẠT | [step-04](evidence/step-04.md) |
 | 5. Production và rollback | ĐẠT | [step-05](evidence/step-05.md) |
-| 6. Giám sát | ĐẠT; CHỜ: cảnh báo ra ngoài | [step-06](evidence/step-06.md) |
+| 6. Giám sát | ĐẠT | [step-06](evidence/step-06.md) |
 | 7. Khôi phục | ĐẠT | [step-07](evidence/step-07.md) |
 | 8. Review app | ĐẠT | [step-08](evidence/step-08.md) |
 
@@ -34,7 +34,8 @@ demo: [demo.txt](evidence/demo.txt).
 | Deploy production, sau khi duyệt | 11 tới 21 giây |
 | Rollback tự động, pod không sẵn sàng | 91 giây, không gián đoạn |
 | Rollback bằng tay, app trả lỗi | 24 tới 25 giây từ lúc bấm |
-| Prometheus phát hiện GitLab chết, production chết | 72 giây, 99 giây. Chỉ hiện trên Prometheus và Grafana, chưa báo ra ngoài |
+| Prometheus phát hiện GitLab chết, production chết | 72 giây, 99 giây. Đo bằng script |
+| Email cảnh báo ra ngoài, người dùng thử tay | Có nhận khi dừng GitLab và khi dừng production; giờ DOWN không ghi lại nên không có số đo |
 | Backup GitLab, 2,0 tới 2,5 GB | 189 tới 271 giây; lần lâu nhất chạy cùng lúc với demo |
 | Khôi phục database từ S3 | 33 tới 37 giây |
 | RTO GitLab, VM thay thế đã cài sẵn | 19 phút 49 giây |
@@ -50,8 +51,8 @@ Danh sách đủ ở [status.md](status.md). Quan trọng nhất:
 - **Runner của MR tách khỏi runner của nhánh bảo vệ**, kể cả cache và mạng của từng job.
 - **Digest thay cho tag** từ lúc publish. Production chạy đúng thứ staging đã chạy.
 - **Migration chỉ thêm**, nên rollback app không cần rollback schema.
-- **Heartbeat ra ngoài thay cho Alertmanager**: thiết kế này báo được cả khi VM chết. Phần gửi
-  đã có và đã thử với máy nhận giả, nhưng **chưa bật** vì chưa có URL.
+- **Heartbeat ra ngoài thay cho Alertmanager**: đã bật, báo qua email. Im lặng là báo
+  động, nên về thiết kế thì cả VM chết cũng bị phát hiện.
 - **Backup mã hóa bằng khóa công khai**: máy chủ bị chiếm cũng không đọc được backup cũ.
 
 ## Lỗi đáng nhớ mà test tìm ra
@@ -62,11 +63,13 @@ Danh sách đủ ở [status.md](status.md). Quan trọng nhất:
 3. Cảnh báo GitLab báo hết quá sớm vì dùng số liệu tự kiểm cũ.
 4. Trivy chặn đúng image của chính dự án, do `setuptools` đi kèm `pip`.
 5. Mật khẩu root không được đặt vì gói GitLab tự cấu hình trước Ansible.
+6. healthchecks.io trả HTTP 200 cả khi URL sai, nên heartbeat báo "đã gửi" mà không ai canh. Nay
+   script đọc nội dung trả lời.
 
 ## Rủi ro và giới hạn còn lại
 
-- **Chưa có cảnh báo ra ngoài.** GitLab, production hay cả VM chết thì không ai nhận được tin;
-  phải tự mở Grafana mới thấy. Cần URL heartbeat trong `secrets.env`, chỉ dùng email là đủ.
+- Cảnh báo ra ngoài dựa vào một dịch vụ và một hộp thư. Đã thử dừng GitLab và production, chưa
+  thử tắt hẳn VM hay để backup quá 26 giờ. `make stop` cũng gây email DOWN nếu không Pause check.
 - Mất máy GitLab hoặc k3s-1 đột ngột có thể mất tới 24 giờ dữ liệu.
 - Mỗi lần Start Lab, AWS Academy bật lại mọi VM, kể cả máy cũ `gitlab`. Timer backup trên đó đã
   tắt, nhưng vẫn phải stop máy bằng tay.
@@ -119,9 +122,9 @@ Chạy `make start` trước. `<repo>` là thư mục này.
    gửi bù khi GitLab sống lại. Đã thử với 4 bản.
 8. **Vì sao backup dùng khóa công khai?** Máy tạo backup không cần khả năng đọc backup. Khóa
    riêng chỉ ở máy quản trị.
-9. **Ai canh hệ thống canh gác?** Hiện tại: chưa có ai. Prometheus nằm cùng VM với production
-   nên VM chết là mất cả hai, và chưa có cảnh báo nào ra ngoài. Thiết kế để lấp chỗ này là
-   heartbeat: VM tự kiểm rồi gọi ra một dịch vụ bên ngoài, im lặng là báo động. Phần gửi đã
-   viết và thử với máy nhận giả, còn thiếu URL thật để bật.
+9. **Ai canh hệ thống canh gác?** Một dịch vụ bên ngoài. Mỗi phút VM tự kiểm dịch vụ của mình,
+   đạt mới gửi heartbeat tới healthchecks.io; im lặng quá hạn thì có email. Vì vậy không cần
+   Prometheus còn sống, dù nó nằm cùng VM với production. Đã thử dừng GitLab và production, đều có
+   email; chưa thử tắt hẳn VM. Mắt xích cuối không ai canh là chính healthchecks.io và hộp thư.
 10. **Nếu làm tiếp thì đổi gì trước?** Tách PostgreSQL sang VM riêng, thêm node K3s, ký image và
     ký backup, thu hẹp quyền AWS của VM gitlab.

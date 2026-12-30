@@ -1,4 +1,4 @@
-make verify, 2026-12-30 12:02 tới 12:19, commit 6022ffc, mã thoát 0.
+make verify, 2026-12-30 13:15 tới 13:31, commit 7f93ffe, mã thoát 0.
 
 Đang kiểm tra, mất khoảng một đến hai phút...
 PASS  1   terraform fmt -check
@@ -53,18 +53,18 @@ PASS  2   tắt đăng ký tự do (trang đăng ký chuyển về đăng nhập
 PASS  2   push được code (nhánh thường push được)
 PASS  2   không push thẳng được main, kể cả quản trị (bị từ chối: protected branch)
 PASS  2   MR không có pipeline đạt thì không merge được (ci_still_running, API merge bị từ chối)
-PASS  2   push và pull được image, đúng digest (sha256:517daf0760f7)
+PASS  2   push và pull được image, đúng digest (sha256:905b0b9c4865)
 PASS  2   không đăng nhập thì không pull được image (HTTP 401)
 PASS  2   cấu hình GitLab chạy lại không đổi gì (changed=0)
 PASS  2   S3 có đủ dữ liệu, gitlab-secrets.json, gitlab.rb (20261230T044943Z do gitlab-2 tạo, ba phần đã mã hóa)
-PASS  2   backup hằng ngày có chạy bù (bản cuối cách đây 0.3 giờ)
+PASS  2   backup hằng ngày có chạy bù (bản cuối cách đây 1.5 giờ)
 PASS  2   VM gitlab không giữ khóa giải mã backup
 PASS  2   chỉ VM gitlab có quyền AWS (build-runner và k3s-1 không có role)
 PASS  3   job MR chạy trên runner riêng và bị giới hạn (không đọc được biến protected, không có Docker socket, AWS hay cache cũ)
 PASS  3   job nhánh thường không dùng được Deploy Runner và runner protected (nằm chờ 45 giây dù runner đang rảnh)
 PASS  3   job nhánh bảo vệ chạy trên runner protected (đọc được biến protected, build và deploy đúng runner)
 PASS  3   Deploy Runner không có quyền ngoài namespace được giao (4 quyền được, 15 quyền bị từ chối)
-PASS  3   K3s kéo được image từ Registry theo digest (sha256:6480eb5bf0dc)
+PASS  3   K3s kéo được image từ Registry theo digest (sha256:4d3a087e500b)
 PASS  3   pod phân giải được DNS, không ra được internet (tên nội bộ và internet phân giải được, NetworkPolicy chặn đi ra)
 PASS  3   namespace production từ chối pod privileged (Pod Security restricted)
 PASS  3   cấu hình Build Runner (không privileged, không socket, không cache)
@@ -72,23 +72,25 @@ PASS  5   production cần duyệt tay, developer không bấm được (develop
 PASS  5   production chạy đúng digest từ main (commit 39b0e32d, digest do pipeline #62 đẩy lên)
 PASS  5   PostgreSQL production (đĩa riêng, kết nối TLS, user không có quyền quản trị)
 PASS  5   chỉ pod production tới được database production (production tới được, staging bị chặn)
-PASS  5   backup chạy thật tới S3, tự dọn bản cũ (20261230T050854Z tới S3 sau 21 giây; k3s-1 giữ 3, GitLab giữ 3)
+PASS  5   backup chạy thật tới S3, tự dọn bản cũ (20261230T062118Z tới S3 sau 20 giây; k3s-1 giữ 3, GitLab giữ 3)
 PASS  5   k3s-1 không giữ khóa giải mã backup (k3s-1 không giải mã được)
 PASS  5   token backup chỉ ghi được vào project backup (ghi, đọc project app và xóa backup đều bị từ chối: 404 404 404 404 404)
 PASS  5   kiểm checksum phát hiện file bị sửa (bản gốc đạt, bản bị sửa báo sai)
-PASS  5   khôi phục database từ S3 vào database tạm (38 giây)
+PASS  5   khôi phục database từ S3 vào database tạm (42 giây)
 PASS  5   lịch backup và gửi bù đang bật
 PASS  6   Prometheus lấy được số liệu từ mọi nguồn (event-registration: 3, gitlab: 1, k3s-1: 1)
-PASS  6   VM tự kiểm dịch vụ (5 mục đạt, mới nhất cách đây 49 giây)
-PASS  6   theo dõi tuổi backup, giới hạn 26 giờ (database 7.1 giờ, gitlab 0.2 giờ)
+PASS  6   VM tự kiểm dịch vụ (5 mục đạt, mới nhất cách đây 23 giây)
+PASS  6   theo dõi tuổi backup, giới hạn 26 giờ (database 0.1 giờ, gitlab 1.4 giờ)
 PASS  6   luật cảnh báo (10 luật, không có báo động)
 PASS  6   Grafana (11 biểu đồ, bắt buộc đăng nhập)
 PASS  6   số liệu của VM không lộ ra ngoài (từ máy nhà bị 403, cổng 9100 không mở)
-PASS  6   heartbeat chỉ gửi khi dịch vụ ổn, thử bằng máy nhận giả (đạt thì gửi, hỏng thì không gửi)
-CHỜ   6   cảnh báo ra ngoài: chưa có URL heartbeat trong secrets.env
+PASS  6   heartbeat chỉ gửi khi dịch vụ ổn, thử bằng máy nhận giả (đạt thì gửi, hỏng thì không gửi, URL không ai nhận thì báo lỗi)
+PASS  6   heartbeat gitlab tới được dịch vụ bên ngoài (tự kiểm đạt và bên nhận đã xác nhận)
+PASS  6   heartbeat production tới được dịch vụ bên ngoài (tự kiểm đạt và bên nhận đã xác nhận)
+PASS  6   heartbeat db-backup tới được dịch vụ bên ngoài (bản 20261230T061451Z, gửi sau khi đã kiểm checksum trên S3)
 PASS  4   MR chứa secret giả bị chặn (hỏng ở gitleaks, publish không chạy, không merge được)
 PASS  4   MR có image lỗ hổng nghiêm trọng bị chặn (hỏng ở trivy-backend, publish không chạy, không merge được)
-PASS  4   MR sạch đạt, image ở đường dẫn riêng (image ở mr-30/, không có job deploy)
+PASS  4   MR sạch đạt, image ở đường dẫn riêng (image ở mr-35/, không có job deploy)
 PASS  4   developer không đẩy được image vào đường dẫn chính (Registry từ chối)
 PASS  4   staging chạy đúng commit mới nhất của main (đang chạy 39b0e32d)
 PASS  4   staging dùng image theo digest từ main (2 image theo digest)
@@ -96,16 +98,14 @@ PASS  4   /metrics của app không lộ ra ngoài
 PASS  7   GitLab phục vụ từ máy khôi phục (mọi VM trỏ gitlab về 10.20.10.20)
 PASS  7   máy GitLab cũ tắt nhưng không bị xóa (đã tắt, còn đủ 2 đĩa)
 PASS  7   mọi secret trong database giải mã được (gitlab-secrets.json khớp với database)
-PASS  7   pipeline chạy được trên máy mới (job image-mr xong lúc 2026-12-30T12:08, sau lần khôi phục 522 phút)
+PASS  7   pipeline chạy được trên máy mới (job image-mr xong lúc 2026-12-30T13:20, sau lần khôi phục 595 phút)
 PASS  7   database production khôi phục vào database tạm, so từng dòng (3 bảng, 7 dòng khớp hoàn toàn)
-PASS  8   hai MR có hai link riêng (https://mr-31.apps.devsecops.internal và https://mr-33.apps.devsecops.internal)
+PASS  8   hai MR có hai link riêng (https://mr-37.apps.devsecops.internal và https://mr-38.apps.devsecops.internal)
 PASS  8   mỗi MR một database (đăng ký ở MR này không hiện ở MR kia)
 PASS  8   review app có giới hạn tài nguyên (đang dùng 896Mi trên 3Gi RAM)
 PASS  8   Review Runner không chạm được staging và production (22 quyền bị từ chối, xóa thử production: Forbidden)
 PASS  8   review app bị chặn mạng (không tới được database production, staging, internet, IMDS)
 PASS  8   đóng MR thì release và database bị xóa (release và database bị xóa sau 12 giây, MR kia còn nguyên)
-PASS  8   hết hạn thì release và database bị xóa (release và database bị xóa sau 12 giây, MR vẫn mở)
+PASS  8   hết hạn thì release và database bị xóa (release và database bị xóa sau 13 giây, MR vẫn mở)
 
-1 mục CHỜ, không tính là đạt.
 Kết quả: đạt toàn bộ.
-rc=0 sau 992 giây

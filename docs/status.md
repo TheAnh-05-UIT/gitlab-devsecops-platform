@@ -4,7 +4,8 @@ Cập nhật: 2026-12-30. Trạng thái dùng: CHƯA LÀM, ĐANG LÀM, ĐẠT, K
 
 **Đang ở:** xong cả 8 bước và phần Kết thúc. Báo cáo: [FINAL-REPORT.md](FINAL-REPORT.md).
 Production và staging chạy `39b0e32d`. Bản backup GitLab mới nhất: `20261230T044943Z`, do
-`gitlab-2` tạo. Bốn VM được tắt sau nghiệm thu.
+`gitlab-2` tạo. Sau lần nghiệm thu có heartbeat, ba VM đang
+dùng được để chạy; máy cũ `gitlab` đã tắt.
 
 Mỗi lần dùng lại: Start Lab, cập nhật credentials nếu hết hạn, **stop máy cũ `gitlab`
 (10.20.10.10)** vì lab tự bật nó, rồi `make start`. Mạng đang dùng phải có đúng một IP public,
@@ -17,7 +18,7 @@ trùng `admin_cidr`; mạng đi ra bằng nhiều IP luân phiên thì không v�
 | 3. K3s và runner | ĐẠT | |
 | 4. Staging | ĐẠT | |
 | 5. Production | ĐẠT | |
-| 6. Giám sát | ĐẠT | Mục cảnh báo ra ngoài: CHỜ URL heartbeat trong `secrets.env`, chỉ dùng email là đủ |
+| 6. Giám sát | ĐẠT | Cảnh báo ra ngoài đã bật qua healthchecks.io và email, người dùng đã thử tay |
 | 7. Khôi phục | ĐẠT | GitLab đang chạy trên `gitlab-2`, máy cũ đã tắt, còn nguyên |
 | 8. Review app | ĐẠT | |
 
@@ -25,7 +26,8 @@ trùng `admin_cidr`; mạng đi ra bằng nhiều IP luân phiên thì không v�
 
 - [ ] Sao lưu lại `~/.config/gitlab-devsecops-platform` ra nơi khác: có thêm mật khẩu
       database, Grafana và `gitlab-tokens.env`. Mất `backup-age.key` là mất mọi backup
-- [ ] Tạo ba check ở healthchecks.io, điền URL vào `secrets.env`, chạy `scripts/check-secrets.sh --send`, rồi `make configure`
+- [x] Tạo ba check ở healthchecks.io, điền URL, thử nhận email (2026-12-30)
+- [ ] Pause ba check trước khi `make stop`, bật lại sau `make start`
 - [ ] Tin CA trên Windows, sửa file hosts theo [tls.md](tls.md)
 - [ ] Quyết định giữ hay xóa máy cũ `gitlab`: 80 GB đĩa và một Elastic IP vẫn tính phí
 - [ ] Tự quyết định có chạy thử destroy rồi dựng lại hay không
@@ -61,7 +63,8 @@ trùng `admin_cidr`; mạng đi ra bằng nhiều IP luân phiên thì không v�
 
 ## Rủi ro đã biết
 
-- **Chưa có cảnh báo ra ngoài** cho tới khi có URL heartbeat: sự cố chỉ hiện trên Grafana.
+- Cảnh báo ra ngoài phụ thuộc healthchecks.io và hộp thư của người dùng. Tắt lab hay `make stop`
+  cũng gây email DOWN; Pause check thì nhớ bật lại. Chưa thử tắt cả VM và chưa thử backup quá 26 giờ.
 - Mất máy đột ngột thì mất tối đa 24 giờ dữ liệu, cộng thời gian VM bị tắt.
 - Start Lab bật lại cả máy cũ `gitlab`. Timer backup trên đó đã tắt, nhưng phải stop bằng tay.
 - **LabInstanceProfile trên VM gitlab (đã chấp nhận).** Chi tiết và cách giảm nhẹ ở
