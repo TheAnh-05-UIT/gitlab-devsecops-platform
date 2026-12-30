@@ -104,11 +104,11 @@ checks.run("luật cảnh báo", rules)
 checks.run("Grafana", grafana)
 checks.run("số liệu của VM không lộ ra ngoài", exporters_private)
 checks.run("heartbeat chỉ gửi khi dịch vụ ổn, thử bằng máy nhận giả", heartbeat)
-if all(secret(name, "secrets.env", required=False) for name in ("TELEGRAM_BOT_TOKEN", "HEARTBEAT_URL_GITLAB",
-                                                               "HEARTBEAT_URL_PRODUCTION", "HEARTBEAT_URL_DB_BACKUP")):
+if all(secret(name, "secrets.env", required=False) for name in ("HEARTBEAT_URL_GITLAB", "HEARTBEAT_URL_PRODUCTION",
+                                                               "HEARTBEAT_URL_DB_BACKUP")):
     for host, name in (("gitlab", "gitlab"), ("k3s-1", "production")):
         checks.run(f"heartbeat {name} gửi được ra ngoài",
                    lambda host=host, name=name: vm(host, f"/usr/local/sbin/heartbeat {name}").strip())
 else:
-    checks.pending("cảnh báo ra ngoài: chưa có Telegram và URL heartbeat trong secrets.env")
+    checks.pending("cảnh báo ra ngoài: chưa có URL heartbeat trong secrets.env")
 checks.finish()

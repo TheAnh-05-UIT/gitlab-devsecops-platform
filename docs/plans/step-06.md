@@ -4,7 +4,7 @@ Hai lớp độc lập:
 
 1. **VM tự kiểm, bên ngoài báo động.** Mỗi phút `self-check` trên gitlab và k3s-1 gọi
    dịch vụ của chính nó như người dùng. Đạt hết mới gửi heartbeat. VM chết, mất mạng hay
-   dịch vụ hỏng đều làm heartbeat im lặng, và dịch vụ bên ngoài báo Telegram. Lớp này
+   dịch vụ hỏng đều làm heartbeat im lặng, và dịch vụ bên ngoài báo qua email hoặc Telegram. Lớp này
    không phụ thuộc Prometheus hay K3s.
 2. **Prometheus và Grafana trong K3s**, để xem số liệu và lịch sử. Không có
    Alertmanager: pod không được ra internet, và lớp 1 đã lo việc báo động.

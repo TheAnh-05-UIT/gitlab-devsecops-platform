@@ -33,7 +33,7 @@ VM gitlab: lấy file từ GitLab -> S3 -> kiểm checksum -> heartbeat -> dọn
 | 5 | Kiểm checksum sau khi lên S3 | Sửa một file, bước kiểm phải báo sai |
 | 6 | Tự dọn bản cũ trên GitLab, chỉ sau khi S3 đã xác nhận | Đếm số bản sau nhiều lần chạy |
 | 7 | Khôi phục lấy thẳng từ S3, không cần GitLab | Dừng GitLab rồi khôi phục vào database tạm |
-| 8 | Quá 26 giờ chưa thành công thì cảnh báo | Heartbeat `db-backup` chỉ gửi sau khi điều kiện 5 đạt |
+| 8 | Quá 26 giờ chưa thành công thì cảnh báo | Heartbeat `db-backup` chỉ gửi sau khi điều kiện 5 đạt. Chưa bật: thiếu URL |
 
 Bản chưa gửi được không tính vào giới hạn 3 bản và không bị xóa, để điều kiện 3 không
 làm mất dữ liệu của điều kiện 4.

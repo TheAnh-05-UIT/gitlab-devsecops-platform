@@ -41,14 +41,26 @@ giá trị biến đều phải trùng.
 
 ## RPO
 
-| | Lần diễn tập này | Xấu nhất theo lịch |
+**Mất máy đột ngột thì mất tối đa 24 giờ dữ liệu**, cộng thời gian VM bị tắt, vì backup chạy
+mỗi ngày một lần. Số 0 của lần diễn tập này không áp dụng cho sự cố thật.
+
+| | Mất máy đột ngột | Lần diễn tập này |
 |---|---|---|
-| GitLab | 0: runner đã dừng trước bản backup cuối | 24 giờ, cộng thời gian VM bị tắt |
-| Database production | Không mất, GitLab chết vẫn dump được | 24 giờ; mất cả k3s-1 khi GitLab đang chết thì tính từ bản cuối trên S3 |
+| GitLab | Tối đa 24 giờ | 0, vì đã dừng runner rồi mới tạo backup cuối |
+| Database production, mất k3s-1 | Tối đa 24 giờ, tính từ bản cuối đã lên S3 | Không thử mất k3s-1 |
+| Database production, chỉ GitLab chết | Không mất: dump vẫn chạy, nằm chờ ở k3s-1 | Không mất |
 
 Lab hay bị tắt nên timer đặt `Persistent=true`: lỡ giờ thì chạy bù khi bật.
+
+## "latest" chỉ nhận bản của máy đang phục vụ
+
+Sau diễn tập, lab tự bật lại máy cũ. Nếu nó chạy backup thì bản đó có giờ mới nhất nhưng dữ
+liệu cũ. Từ nay manifest ghi máy tạo, và `restore-gitlab.sh latest` bỏ qua bản của máy khác.
+Test: `scripts/tests/test-restore-latest.sh`, 9 trường hợp.
 
 ## Máy cũ
 
 Đã stop lúc 04:15:50, không xóa, còn đủ hai đĩa. Nằm trong `retired_vms` nên `make start`
-không bật. Hai đĩa và Elastic IP của nó vẫn tính phí tới khi người dùng quyết định.
+không bật.
+AWS Academy vẫn tự bật nó mỗi lần Start Lab (đã xảy ra sáng 2026-12-30, nó không tạo backup nào);
+hai timer backup trên máy đã bị tắt hẳn. Hai đĩa và Elastic IP của nó vẫn tính phí tới khi người dùng quyết định.

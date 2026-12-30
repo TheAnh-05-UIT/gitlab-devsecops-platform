@@ -15,7 +15,9 @@ trả lời thật tại lúc báo hết. Vì vậy thời gian báo hết dài 
 
 ## CHỜ
 
-Cảnh báo ra Telegram và heartbeat bên ngoài: chưa có `secrets.env`. Phần gửi đã được thử
+**Hiện chưa có cảnh báo nào ra ngoài.** Các báo động ở trên chỉ thấy được khi tự mở Prometheus
+hoặc Grafana; cả VM k3s-1 chết thì không còn gì báo. Thiếu URL heartbeat trong `secrets.env`;
+chỉ dùng email của dịch vụ heartbeat là đủ, không cần Telegram. Phần gửi đã được thử
 bằng một máy nhận giả ngay trên VM: dịch vụ ổn thì gửi, hỏng thì im lặng. Khi có URL:
 
 ```bash

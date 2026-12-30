@@ -103,14 +103,17 @@ for key in $(jq -r '.sha256 | keys[]' /tmp/verify-manifest.json); do
   head=$(aws s3api get-object --bucket "$BACKUP_BUCKET" --key "$key" --range bytes=0-20 /dev/stdout | head -c 21 | tr -d '\0')
   echo "$key $size $head"
 done
+echo "$(jq -r .host /tmp/verify-manifest.json) $(hostname -s)"
 """)
-    lines = result.strip().splitlines()
+    *lines, origin = result.strip().splitlines()
+    creator, active = origin.split()
+    assert creator == active, f"bản mới nhất do {creator} tạo, máy đang phục vụ là {active}"
     names = sorted(line.split()[0].rsplit("/", 1)[1] for line in lines)
     assert names == ["data.tar.age", "gitlab-secrets.json.age", "gitlab.rb.age"], lines
     assert all("age-encryption.org/v1" in line for line in lines), lines
     folders = {line.split("/", 1)[0] for line in lines}
     assert folders == {"gitlab-data", "gitlab-config"}, folders
-    return f"{lines[0].split('/')[1]}, ba phần đã mã hóa"
+    return f"{lines[0].split('/')[1]} do {creator} tạo, ba phần đã mã hóa"
 
 
 def backup_timer():

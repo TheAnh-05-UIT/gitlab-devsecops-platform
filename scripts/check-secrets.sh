@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Kiểm secrets.env mà không in giá trị.
 #   scripts/check-secrets.sh            chỉ kiểm có điền và đúng dạng
-#   scripts/check-secrets.sh --send     gửi thử một tin Telegram và một heartbeat
+#   scripts/check-secrets.sh --send     gửi thử heartbeat, và tin Telegram nếu có điền
 #   scripts/check-secrets.sh --chat-id  in chat ID của người vừa nhắn cho bot
 set -uo pipefail
 
@@ -49,8 +49,15 @@ check() {
   elif [[ "$value" =~ $2 ]]; then echo "OK     $1 đúng dạng"
   else fail "$1 sai dạng"; fi
 }
-check TELEGRAM_BOT_TOKEN '^[0-9]+:[A-Za-z0-9_-]{30,}$'
-check TELEGRAM_CHAT_ID '^-?[0-9]+$'
+# Telegram là tùy chọn: dịch vụ heartbeat tự gửi email. Đã điền một thì phải đủ cả hai.
+telegram=""
+if [[ -n "$token$(secret "$user_secrets" TELEGRAM_CHAT_ID)" ]]; then
+  telegram=1
+  check TELEGRAM_BOT_TOKEN '^[0-9]+:[A-Za-z0-9_-]{30,}$'
+  check TELEGRAM_CHAT_ID '^-?[0-9]+$'
+else
+  echo "BỎ QUA Telegram chưa điền, cảnh báo đi qua email của dịch vụ heartbeat"
+fi
 heartbeats=(HEARTBEAT_URL_GITLAB HEARTBEAT_URL_PRODUCTION HEARTBEAT_URL_DB_BACKUP)
 for name in "${heartbeats[@]}"; do check "$name" '^https://[^[:space:]\"\\]+$'; done
 
@@ -58,12 +65,14 @@ repeated="$(for name in "${heartbeats[@]}"; do secret "$user_secrets" "$name"; d
 [[ -z "$repeated" ]] || fail "có HEARTBEAT_URL giống nhau, mỗi tên cần một check riêng"
 
 if [[ "$mode" == --send && "$failures" -eq 0 ]]; then
-  reply="$(fetch "$api/sendMessage" --data-urlencode "chat_id=$(secret "$user_secrets" TELEGRAM_CHAT_ID)" \
-    --data-urlencode "text=gitlab-devsecops-platform: tin thử")"
-  if [[ "$(jq -r '.ok' <<<"$reply" 2>/dev/null)" == true ]]; then
-    echo "OK     đã gửi tin Telegram thử"
-  else
-    fail "Telegram từ chối: $(jq -r '.description // "không rõ"' <<<"$reply" 2>/dev/null || echo "không kết nối được")"
+  if [[ -n "$telegram" ]]; then
+    reply="$(fetch "$api/sendMessage" --data-urlencode "chat_id=$(secret "$user_secrets" TELEGRAM_CHAT_ID)" \
+      --data-urlencode "text=gitlab-devsecops-platform: tin thử")"
+    if [[ "$(jq -r '.ok' <<<"$reply" 2>/dev/null)" == true ]]; then
+      echo "OK     đã gửi tin Telegram thử"
+    else
+      fail "Telegram từ chối: $(jq -r '.description // "không rõ"' <<<"$reply" 2>/dev/null || echo "không kết nối được")"
+    fi
   fi
   for name in "${heartbeats[@]}"; do
     if fetch "$(secret "$user_secrets" "$name")" --fail -o /dev/null; then

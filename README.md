@@ -19,7 +19,11 @@ hóa và khôi phục đã diễn tập.
              S3: backup mã hóa bằng age, đã kiểm checksum
 ```
 
-Mỗi ô là một VM. build-runner chạy mã không tin cậy nên không có đường nào tới k3s-1.
+Mỗi ô là một VM đang chạy. Máy GitLab cũ (`gitlab`) đã tắt từ lần diễn tập khôi phục, còn giữ
+đĩa. build-runner chạy mã không tin cậy nên không có đường nào tới k3s-1.
+
+**Chưa có cảnh báo ra ngoài:** sự cố chỉ hiện trên Grafana cho tới khi điền URL heartbeat vào
+`secrets.env`, xem [secrets.env.example](secrets.env.example).
 
 ## Luồng giao hàng
 

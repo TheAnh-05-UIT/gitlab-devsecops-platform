@@ -6,7 +6,7 @@ không thiết kế lại. Thấy vấn đề thì ghi ra và hỏi.
 ## Kiến trúc
 
 - GitLab CE và Registry nằm ngoài K3s.
-- Ba VM, sau này thành 5:
+- Bốn VM, ba máy đang chạy. Lộ trình có thể thêm node K3s và VM PostgreSQL riêng:
 
 | VM | IP riêng | Vai trò |
 |---|---|---|
@@ -19,7 +19,8 @@ không thiết kế lại. Thấy vấn đề thì ghi ra và hỏi.
 - Review Runner và Deploy Runner chạy trong K3s, tách quyền theo namespace.
 - Production duyệt tay, chỉ dùng image từ nhánh được bảo vệ, theo digest.
 - PostgreSQL production cài thẳng trên k3s-1, đĩa riêng, sau này chuyển sang VM riêng.
-- Repo này ở GitHub. Repo app event-registration sẽ ở GitLab tự dựng.
+- Repo này ở GitHub. Repo app là `platform/event-registration` trên GitLab tự dựng,
+  bản làm việc ở `~/event-registration`.
 
 ## Lộ trình
 

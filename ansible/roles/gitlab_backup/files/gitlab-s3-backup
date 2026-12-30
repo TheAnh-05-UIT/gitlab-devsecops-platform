@@ -52,9 +52,10 @@ upload "$tarball" "gitlab-data/$id/data.tar.age"
 upload /etc/gitlab/gitlab-secrets.json "gitlab-config/$id/gitlab-secrets.json.age"
 upload /etc/gitlab/gitlab.rb "gitlab-config/$id/gitlab.rb.age"
 
-jq -n --arg id "$id" --argjson sha256 "$parts" --argjson seconds "$((SECONDS - started))" \
+# host: restore-gitlab.sh chỉ coi là "latest" bản do máy đang phục vụ tạo.
+jq -n --arg id "$id" --arg host "$(hostname -s)" --argjson sha256 "$parts" --argjson seconds "$((SECONDS - started))" \
   --arg version "$(dpkg-query -W -f '${Version}' gitlab-ce)" --argjson bytes "$(stat -c %s "$tarball")" \
-  '{id: $id, gitlab_version: $version, bytes: $bytes, seconds: $seconds, sha256: $sha256}' |
+  '{id: $id, host: $host, gitlab_version: $version, bytes: $bytes, seconds: $seconds, sha256: $sha256}' |
   tee "$state/last-success.json" |
   aws s3 cp --only-show-errors - "s3://$BACKUP_BUCKET/gitlab-config/$id/manifest.json"
 echo "Xong $id sau $((SECONDS - started)) giây"

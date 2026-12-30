@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Nghiệm thu bước 7: GitLab đang chạy trên máy khôi phục, máy cũ tắt nhưng còn nguyên."""
 
+import datetime
 import json
 import pathlib
 import re
@@ -55,11 +56,13 @@ def secrets_readable():
 
 
 def pipeline_on_new():
-    started = vm("gitlab", "stat -c %W /var/opt/gitlab/git-data").strip()
+    # Database khôi phục mang theo job cũ, nên job phải xong SAU lần khôi phục.
+    restored = int(vm("gitlab", "stat -c %W /var/log/gitlab-restore.log"))
     jobs = GitLab().get("/projects/platform%2Fsmoke-test/jobs", scope="success", per_page=1)
     finished = jobs[0]["finished_at"]
-    assert started.isdigit() and finished
-    return f"job {jobs[0]['name']} xong lúc {finished[:16]}"
+    age = datetime.datetime.fromisoformat(finished).timestamp() - restored
+    assert restored > 0 and age > 0, (restored, finished)
+    return f"job {jobs[0]['name']} xong lúc {finished[:16]}, sau lần khôi phục {age / 60:.0f} phút"
 
 
 def database_rows():

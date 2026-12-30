@@ -5,7 +5,7 @@
 | File | Đi đâu |
 |---|---|
 | `root-ca.key` | Ở nguyên máy bạn, có mật khẩu. Không vào repo, state, VM hay log |
-| `root-ca.crt` | Ansible đưa lên 3 VM; bạn cài vào Windows và WSL |
+| `root-ca.crt` | Ansible đưa lên mọi VM; bạn cài vào Windows và WSL |
 
 CA có name constraints: chỉ ký được tên thuộc `devsecops.internal`, không ký được
 IP. Vì vậy chứng chỉ phải dùng tên miền.

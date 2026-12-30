@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Khôi phục GitLab từ S3 vào một VM đã cài đúng phiên bản nhưng CHƯA phục vụ.
 #   scripts/restore-gitlab.sh <id|latest> <VM đích>
+# latest là bản mới nhất do máy đang phục vụ (active_gitlab) tạo.
 # VM tự tải bản mã hóa từ S3. Khóa riêng đi từ máy này qua SSH, chỉ nằm trong RAM của
 # tiến trình giải mã, không ghi ra đĩa của VM.
 set -euo pipefail
@@ -8,6 +9,7 @@ set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$repo/scripts/lib/secrets.sh"
 source "$repo/scripts/lib/vm.sh"
+source "$repo/scripts/lib/backup.sh"
 
 id="${1:?Thiếu id backup hoặc latest}" target="${2:?Thiếu VM đích}"
 active="$(jq -r '.all.children.gitlab_active.hosts | keys[0]' "$vm_inventory")"
@@ -20,8 +22,7 @@ bucket="$("$repo/scripts/ensure-bucket.sh" --check backup 2>/dev/null)"
 export AWS_PROFILE="${AWS_PROFILE:-aws-academy}" AWS_DEFAULT_REGION=us-east-1
 s3="s3://$bucket"
 if [[ "$id" == latest ]]; then
-  # Chỉ tính bản có manifest: đã tải lên đủ và đã kiểm checksum.
-  id="$(aws s3 ls --recursive "$s3/gitlab-config/" | grep -oE '[0-9]{8}T[0-9]{6}Z/manifest\.json' | sort | tail -1 | cut -d/ -f1)"
+  id="$(latest_gitlab_backup "$s3" "$active")"
 fi
 [[ "$id" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || { echo "Không tìm thấy backup" >&2; exit 1; }
 manifest="$(aws s3 cp --only-show-errors "$s3/gitlab-config/$id/manifest.json" -)"
