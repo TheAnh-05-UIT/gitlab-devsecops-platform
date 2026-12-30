@@ -24,5 +24,6 @@ Nghiệm thu `scripts/verify/step-02.py`: [verify-latest.txt](verify-latest.txt)
 |---|---|---|
 | Đầu tiên, GitLab gần trống | | 45 giây |
 | Sau khi có app và 36 pipeline | 2,0 GB | 189 giây |
+| 2026-12-30 11:49, trên `gitlab-2`, cùng lúc với demo | 2,5 GB | 271 giây |
 
-Phần lớn 2,0 GB là artifact chứa file image. Hạn giữ đã rút từ 1 ngày xuống 2 giờ.
+Phần lớn dung lượng là artifact chứa file image. Hạn giữ đã rút từ 1 ngày xuống 2 giờ.

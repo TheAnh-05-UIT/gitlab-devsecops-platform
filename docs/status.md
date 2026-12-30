@@ -2,57 +2,27 @@
 
 Cập nhật: 2026-12-30. Trạng thái dùng: CHƯA LÀM, ĐANG LÀM, ĐẠT, KHÔNG ĐẠT, CHỜ.
 
-**Đang ở:** phần Kết thúc, dừng lần hai lúc 08:40 vì **IP nhà đã đổi**: security group chỉ cho
-`admin_cidr` cũ nên không vào được VM nào. Báo cáo nháp: [FINAL-REPORT.md](FINAL-REPORT.md).
+**Đang ở:** xong cả 8 bước và phần Kết thúc. Báo cáo: [FINAL-REPORT.md](FINAL-REPORT.md).
+Production và staging chạy `39b0e32d`. Bản backup GitLab mới nhất: `20261230T044943Z`, do
+`gitlab-2` tạo. Bốn VM được tắt sau nghiệm thu.
 
-Đã xong trong lần này:
-
-- `main` của event-registration từng chứa cấu hình lỗi của demo cảnh 5
-  (`MAX_REGISTRATIONS_PER_EMAIL: năm`). Đã sửa qua MR !24, staging chạy `7b57b270`.
-- Hủy các pipeline cũ còn chờ duyệt production: #39, #32, #11. Production vẫn chạy bản tốt
-  `70ca3982`. Pipeline #55 đang chờ duyệt, chứa cấu hình đúng.
-- `restore-gitlab.sh latest` chỉ nhận bản do máy đang phục vụ tạo, test đạt 9/9 với AWS giả.
-- Tắt hẳn hai timer backup trên máy cũ `gitlab`; nó không tạo backup nào khi lab tự bật.
-
-## Làm tiếp từ đây
-
-Người dùng làm trước:
-
-1. Start Lab, credentials mới nếu đã hết hạn.
-2. Dùng mạng chỉ có **một** IP public, rồi sửa `admin_cidr` trong
-   `terraform/envs/lab/terraform.tfvars` thành IP đó dạng `/32`. Kiểm bằng cách chạy
-   `curl https://checkip.amazonaws.com` khoảng 10 lần, phải luôn ra một IP. Mạng dùng lúc 08:40
-   ngày 2026-12-30 đi ra bằng 7 IP luân phiên theo từng kết nối, nên không `/32` nào dùng được;
-   giá trị `admin_cidr` mới đã điền nhưng **chưa apply**.
-3. Máy cũ `gitlab` (10.20.10.10): stop trong AWS Console. Lab tự bật nó mỗi lần Start Lab, và lúc
-   08:03 ngày 2026-12-30 nó được bật lại từ trình duyệt.
-
-Sau đó, theo đúng thứ tự:
-
-1. `make start`, rồi `make apply` nếu `admin_cidr` đã đổi. Chờ GitLab sẵn sàng.
-2. `make configure`: **script backup mới có thể chưa lên `gitlab-2`**, lần cấu hình bị đứt khi đổi IP.
-3. Trên `gitlab-2`: `sudo systemctl start gitlab-s3-backup.service`. Trước khi có bản này,
-   `restore-gitlab.sh latest` sẽ từ chối vì các bản cũ không ghi máy tạo; vẫn dùng được khi
-   chỉ đích danh id. Bản mới nhất do `gitlab-2` tạo: `20261229T211207Z`.
-4. `scripts/demo.py`, đủ 5 cảnh. Phần sửa ở cảnh 2 **chưa được chạy thử**.
-5. `git pull` ở `~/event-registration`, rồi `gitleaks git` ở cả hai repo; `make verify`; `make plan`.
-   Lưu output vào `docs/evidence/verify-latest.txt` và `demo.txt`, hoàn tất FINAL-REPORT.
-6. `make stop`, kiểm cả bốn VM đều stopped.
+Mỗi lần dùng lại: Start Lab, cập nhật credentials nếu hết hạn, **stop máy cũ `gitlab`
+(10.20.10.10)** vì lab tự bật nó, rồi `make start`. Mạng đang dùng phải có đúng một IP public,
+trùng `admin_cidr`; mạng đi ra bằng nhiều IP luân phiên thì không vào được VM.
 
 | Bước | Trạng thái | Ghi chú |
 |---|---|---|
-| 1. Hạ tầng | ĐANG LÀM | Mục 3 (chạy lại `changed=0`) hỏng ở k3s-1, đã sửa, riêng k3s-1 chạy lại đạt; cần `make verify` đầy đủ. Mục "destroy rồi dựng lại": CHỜ người dùng, vì sẽ xóa dữ liệu |
+| 1. Hạ tầng | ĐẠT | Mục "destroy rồi dựng lại": CHỜ người dùng, vì sẽ xóa dữ liệu |
 | 2. GitLab | ĐẠT | |
 | 3. K3s và runner | ĐẠT | |
 | 4. Staging | ĐẠT | |
 | 5. Production | ĐẠT | |
-| 6. Giám sát | ĐANG LÀM | Mục luật cảnh báo hỏng vì `db-backup.service` báo sai trạng thái, đã sửa; cần chạy lại. Mục cảnh báo ra ngoài: CHỜ URL heartbeat trong `secrets.env`, chỉ dùng email là đủ |
+| 6. Giám sát | ĐẠT | Mục cảnh báo ra ngoài: CHỜ URL heartbeat trong `secrets.env`, chỉ dùng email là đủ |
 | 7. Khôi phục | ĐẠT | GitLab đang chạy trên `gitlab-2`, máy cũ đã tắt, còn nguyên |
 | 8. Review app | ĐẠT | |
 
 ## Việc người dùng làm tay
 
-- [ ] Ba việc ở đầu mục "Làm tiếp từ đây" (đang chặn mọi việc còn lại)
 - [ ] Sao lưu lại `~/.config/gitlab-devsecops-platform` ra nơi khác: có thêm mật khẩu
       database, Grafana và `gitlab-tokens.env`. Mất `backup-age.key` là mất mọi backup
 - [ ] Tạo ba check ở healthchecks.io, điền URL vào `secrets.env`, chạy `scripts/check-secrets.sh --send`, rồi `make configure`

@@ -2,24 +2,26 @@
 
 Ngày 2026-12-30. Lệnh kiểm lại toàn bộ: `make verify`.
 
-> **Bản nháp, chưa nghiệm thu cuối.** Lần `make verify` đầy đủ gần nhất có 100 mục đạt và 2 mục
-> hỏng; cả hai đã sửa nhưng chưa chạy lại toàn bộ. Demo đạt 4 trên 5 cảnh. Lần chạy tiếp dừng
-> ngày 2026-12-30 vì IP nhà đổi. Việc còn lại: [status.md](status.md).
+Nghiệm thu cuối ngày 2026-12-30: `make verify` có 103 mục PASS, 0 FAIL, 1 CHỜ; demo đạt đủ 5
+cảnh; `make plan` không có thay đổi; Gitleaks sạch ở cả hai repo.
+
+Còn hai việc CHỜ người dùng: destroy rồi dựng lại (sẽ xóa dữ liệu), và cảnh báo ra ngoài
+(thiếu URL heartbeat).
 
 ## Kết quả
 
 | Bước | Kết quả | Bằng chứng |
 |---|---|---|
-| 1. Hạ tầng | ĐANG LÀM: mục 3 đã sửa, cần chạy lại; CHỜ: destroy rồi dựng lại | [step-01](evidence/step-01.md) |
+| 1. Hạ tầng | ĐẠT; CHỜ: destroy rồi dựng lại | [step-01](evidence/step-01.md) |
 | 2. GitLab | ĐẠT | [step-02](evidence/step-02.md) |
 | 3. K3s và runner | ĐẠT | [step-03](evidence/step-03.md) |
 | 4. Pipeline tới staging | ĐẠT | [step-04](evidence/step-04.md) |
 | 5. Production và rollback | ĐẠT | [step-05](evidence/step-05.md) |
-| 6. Giám sát | ĐANG LÀM: mục luật cảnh báo đã sửa, cần chạy lại; CHỜ: cảnh báo ra ngoài | [step-06](evidence/step-06.md) |
+| 6. Giám sát | ĐẠT; CHỜ: cảnh báo ra ngoài | [step-06](evidence/step-06.md) |
 | 7. Khôi phục | ĐẠT | [step-07](evidence/step-07.md) |
 | 8. Review app | ĐẠT | [step-08](evidence/step-08.md) |
 
-Output đầy đủ của lần nghiệm thu gần nhất: [verify-latest.txt](evidence/verify-latest.txt). Kịch bản
+Output đầy đủ của lần nghiệm thu cuối: [verify-latest.txt](evidence/verify-latest.txt). Kịch bản
 demo: [demo.txt](evidence/demo.txt).
 
 ## Số đo thật
@@ -27,12 +29,13 @@ demo: [demo.txt](evidence/demo.txt).
 | Việc | Kết quả |
 |---|---|
 | Tạo hạ tầng lần đầu | 1 phút 22 giây |
-| Pipeline MR, có review app | 132 tới 135 giây |
+| Pipeline MR, có review app | 132 tới 144 giây |
 | Merge tới khi staging xong | 127 tới 147 giây |
-| Deploy production, sau khi duyệt | 11 tới 17 giây |
+| Deploy production, sau khi duyệt | 11 tới 21 giây |
 | Rollback tự động, pod không sẵn sàng | 91 giây, không gián đoạn |
-| Rollback bằng tay, app trả lỗi | 24 giây từ lúc bấm |
+| Rollback bằng tay, app trả lỗi | 24 tới 25 giây từ lúc bấm |
 | Prometheus phát hiện GitLab chết, production chết | 72 giây, 99 giây. Chỉ hiện trên Prometheus và Grafana, chưa báo ra ngoài |
+| Backup GitLab, 2,0 tới 2,5 GB | 189 tới 271 giây; lần lâu nhất chạy cùng lúc với demo |
 | Khôi phục database từ S3 | 33 tới 37 giây |
 | RTO GitLab, VM thay thế đã cài sẵn | 19 phút 49 giây |
 | RTO GitLab từ con số không | Khoảng 30 phút, ước tính, chưa đo liền một mạch |

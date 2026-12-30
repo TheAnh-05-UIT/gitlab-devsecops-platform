@@ -1,22 +1,24 @@
-scripts/demo.py, commit 07d2ce2. Dừng giữa cảnh 5 vì phiên lab hết giờ và VM bị tắt.
+scripts/demo.py, 2026-12-30 11:46 tới 12:02, commit 6022ffc, mã thoát 0.
 
-05:01:52  Cảnh 1: MR có secret giả bị chặn
-PASS  demo Cảnh 1: MR có secret giả bị chặn (MR !21: gitleaks hỏng, publish không chạy, bấm merge bị từ chối 405)
-05:02:06  Cảnh 2: sửa, có review app
-PASS  demo Cảnh 2: sửa, có review app (MR !22 đạt, chạy ở https://mr-22.apps.devsecops.internal)
-05:04:30  Cảnh 3: merge, staging cập nhật
-PASS  demo Cảnh 3: merge, staging cập nhật (staging chạy 70ca3982 sau 133 giây, review app đã tự xóa)
-05:06:45  Cảnh 4: duyệt production
-05:06:48  maintainer-test duyệt job production (duyệt để TEST)
-PASS  demo Cảnh 4: duyệt production (fd6fa71a thành 70ca3982, job 17 giây, duyệt để test)
-05:07:10  Cảnh 5: bản lỗi, rollback
-05:09:29  MR !23 đạt pipeline sau 134 giây
-FAIL  demo Cảnh 5: bản lỗi, rollback
-              File "/home/ubuntu/gitlab-devsecops-platform/scripts/lib/gitlab.py", line 62, in connect
-                raw = socket.create_connection((self._address, 443), self.timeout)
-              File "/usr/lib/python3.14/socket.py", line 870, in create_connection
-                raise exceptions[0]
-              File "/usr/lib/python3.14/socket.py", line 855, in create_connection
-                sock.connect(sa)
-                ~~~~~~~~~~~~^^^^
-            ConnectionRefusedError: [Errno 111] Connection refused
+11:46:21  Cảnh 1: MR có secret giả bị chặn
+PASS  demo Cảnh 1: MR có secret giả bị chặn (MR !25: gitleaks hỏng, publish không chạy, bấm merge bị từ chối 405)
+11:46:44  Cảnh 2: sửa, có review app
+PASS  demo Cảnh 2: sửa, có review app (MR !26 đạt, chạy ở https://mr-26.apps.devsecops.internal)
+11:49:18  Cảnh 3: merge, staging cập nhật
+PASS  demo Cảnh 3: merge, staging cập nhật (staging chạy 8239ba93 sau 135 giây, review app đã tự xóa)
+11:51:36  Cảnh 4: duyệt production
+11:51:40  maintainer-test duyệt job production (duyệt để TEST)
+PASS  demo Cảnh 4: duyệt production (70ca3982 thành 8239ba93, job 21 giây, duyệt để test)
+11:52:07  Cảnh 5: bản lỗi, rollback
+11:54:35  MR !27 đạt pipeline sau 143 giây
+11:56:44  Staging chạy 5a3e179b sau 129 giây kể từ lúc merge
+11:56:47  maintainer-test duyệt job production (duyệt để TEST)
+11:57:09  Production chạy 5a3e179b, đăng ký trả 500
+11:57:11  maintainer-test duyệt job rollback-production (duyệt để TEST)
+PASS  demo Cảnh 5: bản lỗi, rollback (5a3e179b trả 500, quay lại 8239ba93 sau 25 giây)
+11:57:34  Kết: phát hành bản sửa
+12:00:01  MR !28 đạt pipeline sau 142 giây
+12:02:14  Staging chạy 39b0e32d sau 133 giây kể từ lúc merge
+12:02:16  maintainer-test duyệt job production (duyệt để TEST)
+PASS  demo Kết: phát hành bản sửa (production chạy 39b0e32d)
+rc=0
