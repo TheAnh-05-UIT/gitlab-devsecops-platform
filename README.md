@@ -63,6 +63,7 @@ App `event-registration` nằm ở repo riêng, trên chính GitLab này:
 | `make verify` | Nghiệm thu 8 bước, in PASS, FAIL hoặc CHỜ |
 | `scripts/pipelines.py event-registration` | Xem pipeline và log job hỏng |
 | `scripts/demo.py` | Chạy kịch bản demo từ MR có secret tới rollback |
+| `scripts/demo-video/` | Quay kịch bản đó thành video |
 | `scripts/drills/` | Diễn tập sự cố |
 | `scripts/restore-db.sh`, `scripts/restore-gitlab.sh` | Khôi phục từ S3 |
 

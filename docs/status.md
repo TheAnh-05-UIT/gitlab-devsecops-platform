@@ -3,9 +3,8 @@
 Cập nhật: 2026-12-30. Trạng thái dùng: CHƯA LÀM, ĐANG LÀM, ĐẠT, KHÔNG ĐẠT, CHỜ.
 
 **Đang ở:** xong cả 8 bước và phần Kết thúc. Báo cáo: [FINAL-REPORT.md](FINAL-REPORT.md).
-Production và staging chạy `39b0e32d`. Bản backup GitLab mới nhất: `20261230T044943Z`, do
-`gitlab-2` tạo. Sau lần nghiệm thu có heartbeat, ba VM đang
-dùng được để chạy; máy cũ `gitlab` đã tắt.
+Production và staging chạy `77c75e66`, 2/2. Bản backup GitLab mới nhất: `20261230T044943Z`, do
+`gitlab-2` tạo. Cả bốn VM đã tắt bằng `make stop` sau khi quay video ngày 2026-12-30.
 
 Mỗi lần dùng lại: Start Lab, cập nhật credentials nếu hết hạn, **stop máy cũ `gitlab`
 (10.20.10.10)** vì lab tự bật nó, rồi `make start`. Mạng đang dùng phải có đúng một IP public,
@@ -22,11 +21,23 @@ trùng `admin_cidr`; mạng đi ra bằng nhiều IP luân phiên thì không v�
 | 7. Khôi phục | ĐẠT | GitLab đang chạy trên `gitlab-2`, máy cũ đã tắt, còn nguyên |
 | 8. Review app | ĐẠT | |
 
+## Chuẩn bị công khai và video demo (2026-12-30)
+
+- Đã rà lịch sử hai repo: không có secret thật. Người dùng chọn giữ nguyên lịch sử git.
+- Hai repo có LICENSE MIT và mục "Cách làm"; commit mới dùng email noreply. Repo app qua MR !39.
+- Video `~/demo-output/demo.mp4`: 1920x1080, 4 phút 56 giây, quay bằng
+  [scripts/demo-video](../scripts/demo-video/README.md) từ MR !40, !42 và !43. Đã xem khung hình
+  mỗi 4 giây. Không có cảnh email cảnh báo vì thiếu `~/demo-assets/email-down.png`.
+- MR !44 đưa cấu hình về bản tốt; dữ liệu đăng ký thử trên production và tài khoản Grafana tạm đã xóa.
+- Lỗi nhỏ thấy khi quay, chưa sửa: form đăng ký của app hiện cả khi chưa chọn sự kiện, vì
+  CSS `form{display:grid}` đè thuộc tính `hidden`.
+
 ## Việc người dùng làm tay
 
 - [ ] Sao lưu lại `~/.config/gitlab-devsecops-platform` ra nơi khác: có thêm mật khẩu
       database, Grafana và `gitlab-tokens.env`. Mất `backup-age.key` là mất mọi backup
 - [x] Tạo ba check ở healthchecks.io, điền URL, thử nhận email (2026-12-30)
+- [ ] Xem hết video, rồi tự đổi repo sang public. Với repo app, chỉ đẩy nhánh `main` lên GitHub
 - [ ] Pause ba check trước khi `make stop`, bật lại sau `make start`
 - [ ] Tin CA trên Windows, sửa file hosts theo [tls.md](tls.md)
 - [ ] Quyết định giữ hay xóa máy cũ `gitlab`: 80 GB đĩa và một Elastic IP vẫn tính phí
