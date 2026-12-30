@@ -19,8 +19,11 @@ Cập nhật: 2026-12-30. Trạng thái dùng: CHƯA LÀM, ĐANG LÀM, ĐẠT, K
 Người dùng làm trước:
 
 1. Start Lab, credentials mới nếu đã hết hạn.
-2. Sửa `admin_cidr` trong `terraform/envs/lab/terraform.tfvars` thành IP hiện tại dạng `/32`
-   (`curl https://checkip.amazonaws.com`), hoặc quay về mạng cũ.
+2. Dùng mạng chỉ có **một** IP public, rồi sửa `admin_cidr` trong
+   `terraform/envs/lab/terraform.tfvars` thành IP đó dạng `/32`. Kiểm bằng cách chạy
+   `curl https://checkip.amazonaws.com` khoảng 10 lần, phải luôn ra một IP. Mạng dùng lúc 08:40
+   ngày 2026-12-30 đi ra bằng 7 IP luân phiên theo từng kết nối, nên không `/32` nào dùng được;
+   giá trị `admin_cidr` mới đã điền nhưng **chưa apply**.
 3. Máy cũ `gitlab` (10.20.10.10): stop trong AWS Console. Lab tự bật nó mỗi lần Start Lab, và lúc
    08:03 ngày 2026-12-30 nó được bật lại từ trình duyệt.
 
