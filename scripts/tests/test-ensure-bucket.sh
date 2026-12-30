@@ -96,15 +96,15 @@ run --check state && [[ "$(writes)" -eq 0 ]]
 ok $? "--check: đạt khi cấu hình đúng"
 
 # Giống hiện trạng thật: Terraform tạo dở, còn thiếu versioning.
-partial='{"'$name'-8bfe2588":{
+partial='{"'$name'-0a1b2c3d":{
  "get-bucket-encryption":{"ServerSideEncryptionConfiguration":{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"},"BucketKeyEnabled":false}]}},
  "get-public-access-block":{"PublicAccessBlockConfiguration":{"BlockPublicAcls":true,"IgnorePublicAcls":true,"BlockPublicPolicy":true,"RestrictPublicBuckets":true}},
  "get-bucket-tagging":{"TagSet":[{"Key":"Project","Value":"gitlab-devsecops-platform"},{"Key":"ManagedBy","Value":"terraform"},{"Key":"Khac","Value":"giữ"}]}}}'
 reset "$partial"
 ! run --check state && [[ "$(writes)" -eq 0 && ! -e "$backend" ]]
 ok $? "--check: báo sai khi thiếu versioning, không sửa"
-run state && [[ "$(<"$work/out")" == "$name-8bfe2588" && "$(writes)" -eq 2 ]] &&
-  ! grep -q create-bucket "$CALLS" && grep -q "$name-8bfe2588" "$backend" &&
+run state && [[ "$(<"$work/out")" == "$name-0a1b2c3d" && "$(writes)" -eq 2 ]] &&
+  ! grep -q create-bucket "$CALLS" && grep -q "$name-0a1b2c3d" "$backend" &&
   jq -e '.[]."get-bucket-tagging".TagSet | any(.Key == "Khac")' "$DB" >/dev/null
 ok $? "bucket tạo dở: dùng lại, chỉ sửa versioning và tag, giữ tag khác"
 

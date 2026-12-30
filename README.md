@@ -70,6 +70,16 @@ Mở trình duyệt: cài CA và sửa file hosts theo [docs/tls.md](docs/tls.md
 `https://gitlab.devsecops.internal`, `https://event-registration.apps.devsecops.internal`,
 `https://grafana.apps.devsecops.internal`.
 
+## Cách làm
+
+Đây là **môi trường lab** (AWS Academy Learner Lab), không phải hệ thống phục vụ người dùng thật.
+
+- **Tôi** chọn kiến trúc, ra các quyết định, chấp nhận rủi ro, vận hành và tự tay thử cảnh báo.
+- **Claude Code** viết phần lớn code và tài liệu, chạy test và diễn tập trên hệ thống thật.
+
+Đề bài tôi giao nằm ở [docs/prompts](docs/prompts), luật làm việc ở [CLAUDE.md](CLAUDE.md), các
+quyết định ở [docs/status.md](docs/status.md).
+
 ## Tài liệu
 
 | File | Nội dung |
@@ -80,3 +90,7 @@ Mở trình duyệt: cài CA và sửa file hosts theo [docs/tls.md](docs/tls.md
 | [docs/backup.md](docs/backup.md), [docs/restore.md](docs/restore.md) | Backup và khôi phục |
 | [docs/aws-limits.md](docs/aws-limits.md) | Giới hạn của Learner Lab |
 | [docs/plans](docs/plans), [docs/evidence](docs/evidence) | Kế hoạch và bằng chứng từng bước |
+
+## Giấy phép
+
+[MIT](LICENSE)
