@@ -63,5 +63,5 @@ chmod 0644 "$work"
 mv "$work" "$metrics"
 
 [[ "$healthy" == 1 ]] || exit 0
-/usr/local/sbin/heartbeat "$name" >/dev/null
+/usr/local/sbin/heartbeat "$name"
 exit 0

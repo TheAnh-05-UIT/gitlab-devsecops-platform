@@ -4,6 +4,7 @@
 import json
 import pathlib
 import sys
+import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
 from checks import Checks  # noqa: E402
@@ -78,6 +79,7 @@ import http.server
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         open('hits', 'a').write(self.path + '\\n'); self.send_response(200); self.end_headers()
+        self.wfile.write(b'OK (not found)' if self.path == '/missing' else b'OK')
     def log_message(self, *a): pass
 http.server.HTTPServer(('127.0.0.1', 18999), H).serve_forever()
 PY
@@ -90,11 +92,39 @@ DOMAIN=devsecops.internal /usr/local/sbin/self-check production
 echo "healthy=$(grep -c ping hits 2>/dev/null)"
 DOMAIN=khong-ton-tai.devsecops.internal /usr/local/sbin/self-check production
 echo "broken=$(grep -c ping hits)"
+echo 'url = "http://127.0.0.1:18999/missing"' > heartbeat-production
+/usr/local/sbin/heartbeat production 2>&1 && echo missing=accepted || echo missing=rejected
 unset HEARTBEAT_DIR
 systemctl start self-check.service
 """)
     assert "healthy=1" in output and "broken=1" in output and "KHÔNG ĐẠT: production" in output, output
-    return "đạt thì gửi, hỏng thì không gửi"
+    assert "missing=rejected" in output, output
+    return "đạt thì gửi, hỏng thì không gửi, URL không ai nhận thì báo lỗi"
+
+
+def heartbeat_outside(host, name):
+    """Chạy đúng dịch vụ tự kiểm rồi đọc log của nó. Không gửi thẳng: như vậy sẽ bỏ qua phần kiểm dịch vụ."""
+    log = vm(host, """
+since=$(date +%s); systemctl start self-check.service; journalctl --sync
+journalctl -u self-check --since "@$since" -o cat --no-pager""")
+    assert f"heartbeat {name}: đã gửi" in log and "gửi không được" not in log, log
+    return "tự kiểm đạt và bên nhận đã xác nhận"
+
+
+def heartbeat_backup():
+    """Heartbeat của lần chuyển backup gần nhất, đọc từ log. Tự gửi ở đây sẽ báo khống là vừa có backup."""
+    script = """
+id=$(jq -r .id /var/lib/db-backup-relay/last-success.json); journalctl --sync
+run=$(journalctl -u db-backup-relay --since "-27h" -o json --no-pager |
+  jq -r --arg m "Đã chuyển $id" 'select(.MESSAGE == $m) | ._SYSTEMD_INVOCATION_ID' | tail -1)
+echo "$id"; [ -z "$run" ] || journalctl "_SYSTEMD_INVOCATION_ID=$run" -o cat --no-pager"""
+    # Bước 5 chạy song song có thể đang chuyển dở một bản.
+    for _ in range(6):
+        log = vm("gitlab", script)
+        if "heartbeat db-backup: đã gửi" in log:
+            return f"bản {log.split()[0]}, gửi sau khi đã kiểm checksum trên S3"
+        time.sleep(5)
+    raise AssertionError(log)
 
 
 checks.run("Prometheus lấy được số liệu từ mọi nguồn", targets)
@@ -104,11 +134,8 @@ checks.run("luật cảnh báo", rules)
 checks.run("Grafana", grafana)
 checks.run("số liệu của VM không lộ ra ngoài", exporters_private)
 checks.run("heartbeat chỉ gửi khi dịch vụ ổn, thử bằng máy nhận giả", heartbeat)
-if all(secret(name, "secrets.env", required=False) for name in ("HEARTBEAT_URL_GITLAB", "HEARTBEAT_URL_PRODUCTION",
-                                                               "HEARTBEAT_URL_DB_BACKUP")):
-    for host, name in (("gitlab", "gitlab"), ("k3s-1", "production")):
-        checks.run(f"heartbeat {name} gửi được ra ngoài",
-                   lambda host=host, name=name: vm(host, f"/usr/local/sbin/heartbeat {name}").strip())
-else:
-    checks.pending("cảnh báo ra ngoài: chưa có URL heartbeat trong secrets.env")
+for machine, service in (("gitlab", "gitlab"), ("k3s-1", "production")):
+    checks.run(f"heartbeat {service} tới được dịch vụ bên ngoài",
+               lambda machine=machine, service=service: heartbeat_outside(machine, service))
+checks.run("heartbeat db-backup tới được dịch vụ bên ngoài", heartbeat_backup)
 checks.finish()

@@ -6,9 +6,15 @@ if [[ ! -s "$config" ]]; then
   echo "heartbeat $1: chưa cấu hình, bỏ qua"
   exit 0
 fi
-if curl -fsS --max-time 10 --retry 2 -o /dev/null --config "$config" 2>/dev/null; then
-  echo "heartbeat $1: đã gửi"
-else
+if ! reply="$(curl -fsS --max-time 10 --retry 2 --config "$config" 2>/dev/null)"; then
   echo "heartbeat $1: gửi không được" >&2
   exit 1
 fi
+# healthchecks.io trả HTTP 200 cả khi không có check nào nhận: "OK (not found)" khi URL
+# sai, "OK (rate limited)" khi gửi dồn. Cả hai đều không được tính là đã gửi.
+case "$reply" in
+  *"not found"* | *"rate limited"*)
+    echo "heartbeat $1: gửi không được, bên nhận trả lời: ${reply:0:40}" >&2
+    exit 1 ;;
+esac
+echo "heartbeat $1: đã gửi"

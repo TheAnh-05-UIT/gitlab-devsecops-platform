@@ -75,7 +75,9 @@ if [[ "$mode" == --send && "$failures" -eq 0 ]]; then
     fi
   fi
   for name in "${heartbeats[@]}"; do
-    if fetch "$(secret "$user_secrets" "$name")" --fail -o /dev/null; then
+    # healthchecks.io trả HTTP 200 kèm "not found" khi URL sai.
+    if reply="$(fetch "$(secret "$user_secrets" "$name")" --fail)" &&
+      [[ "$reply" != *"not found"* && "$reply" != *"rate limited"* ]]; then
       echo "OK     $name nhận tín hiệu"
     else
       fail "$name không trả lời thành công"
