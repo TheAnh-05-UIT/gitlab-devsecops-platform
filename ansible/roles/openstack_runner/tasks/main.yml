@@ -1,0 +1,7 @@
+- name: Validate bounded build host settings
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname == 'runner'
+      - build_concurrency == 1
+      - build_memory_mib >= 768
+      - build_memory_mib <= 1280
