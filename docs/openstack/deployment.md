@@ -2,6 +2,8 @@
 
 [Kiến trúc](architecture.md) · [Runbook chi tiết](operations.md) · [Sự cố](troubleshooting.md)
 
+[Hướng dẫn cài dependency và kiểm thử](../testing.md)
+
 Mốc đã thử là tiếp quản ba VM đã có. Chưa thử dựng lại toàn site từ trắng. Đặt hai checkout cạnh nhau với tên gitlab-devsecops-platform và event-registration. Kiểm tra offline bằng make -f Makefile.openstack check và make -f Makefile.openstack regression từ thư mục platform, không cần OpenRC. Dùng Python 3.11+, age, Bubblewrap và user namespaces trên Linux. Cài PyYAML và Jinja2 cho cả /usr/bin/python3 trong sandbox.
 
 ## Chuyển cấu hình ví dụ sang môi trường riêng
