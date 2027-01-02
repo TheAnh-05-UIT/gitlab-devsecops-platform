@@ -1,0 +1,21 @@
+---
+# Documentation addresses only. Do not use for deployment.
+all:
+  vars:
+    deployment_profile: openstack
+    ansible_user: ubuntu
+    internal_dns_domain: devsecops.example
+    internal_dns_records:
+      gitlab: 192.0.2.11
+      registry: 192.0.2.11
+      '*.apps': 192.0.2.13
+  hosts:
+    gitlab:
+      ansible_host: 198.51.100.11
+      internal_dns_address: 192.0.2.11
+    runner:
+      ansible_host: 198.51.100.12
+      internal_dns_address: 192.0.2.12
+    k3s:
+      ansible_host: 198.51.100.13
+      internal_dns_address: 192.0.2.13

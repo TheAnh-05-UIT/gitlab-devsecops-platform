@@ -1,0 +1,45 @@
+{
+  "source": "synthetic-example",
+  "zone": "az-03",
+  "network": "192.0.2.0/24",
+  "gateway": "192.0.2.1",
+  "interface": "ens3",
+  "quota": {
+    "vcpu": 8,
+    "ram_gb": 12,
+    "volume_gb": 150,
+    "volume_free_gb": null
+  },
+  "hosts": {
+    "gitlab": {
+      "private": "192.0.2.11",
+      "floating": "198.51.100.11",
+      "vcpu": 2,
+      "ram_gb": 4,
+      "root_gb": 40,
+      "role_sg": "sg-gitlab",
+      "server_id": "00000066-0000-4000-8000-000000000000"
+    },
+    "runner": {
+      "private": "192.0.2.12",
+      "floating": "198.51.100.12",
+      "vcpu": 2,
+      "ram_gb": 2,
+      "root_gb": 30,
+      "role_sg": "sg-build-runner",
+      "server_id": "00000069-0000-4000-8000-000000000000"
+    },
+    "k3s": {
+      "private": "192.0.2.13",
+      "floating": "198.51.100.13",
+      "vcpu": 4,
+      "ram_gb": 4,
+      "root_gb": 40,
+      "role_sg": "sg-k3s",
+      "server_id": "0000006c-0000-4000-8000-000000000000"
+    }
+  },
+  "project_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "project_name": "portfolio-lab",
+  "ssd_type": "0000006f-0000-4000-8000-000000000000"
+}
