@@ -21,9 +21,9 @@ gitlab_rails['backup_path'] = '/var/opt/gitlab/backups'
 gitlab_rails['backup_archive_permissions'] = 0600
 
 # Vừa với 8 GB RAM: tắt monitoring tích hợp và các dịch vụ không dùng.
-puma['worker_processes'] = 2
-sidekiq['concurrency'] = 10
-postgresql['shared_buffers'] = '512MB'
+puma['worker_processes'] = {{ gitlab_puma_workers | default(2) }}
+sidekiq['concurrency'] = {{ gitlab_sidekiq_concurrency | default(10) }}
+postgresql['shared_buffers'] = '{{ gitlab_shared_buffers | default('512MB') }}'
 prometheus_monitoring['enable'] = false
 alertmanager['enable'] = false
 prometheus['enable'] = false

@@ -1,0 +1,28 @@
+---
+- name: Create the swap file
+  ansible.builtin.command:
+    cmd: "{{ item }}"
+    creates: /swapfile
+  loop:
+    - "install -m 600 /dev/null /swapfile.new"
+    - "fallocate -l {{ gitlab_swap_mb }}M /swapfile.new"
+    - "mkswap /swapfile.new"
+    - "mv /swapfile.new /swapfile"
+
+- name: Enable the swap file
+  ansible.posix.mount:
+    path: none
+    src: /swapfile
+    fstype: swap
+    opts: sw
+    state: present
+  notify: Turn swap on
+
+- name: Prefer RAM over swap
+  ansible.posix.sysctl:
+    name: vm.swappiness
+    value: "10"
+    sysctl_file: /etc/sysctl.d/90-gitlab.conf
+
+- name: Apply swap now
+  ansible.builtin.meta: flush_handlers
