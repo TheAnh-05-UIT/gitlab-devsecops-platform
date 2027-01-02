@@ -1,0 +1,25 @@
+SHELL := /bin/bash
+.SHELLFLAGS := -eu -o pipefail -c
+.DEFAULT_GOAL := help
+.PHONY: help check unit regression
+
+help:
+	@echo 'Offline only: check | unit | regression'
+
+check: unit
+	bash scripts/openstack/check-playbooks.sh
+	bash scripts/openstack/check-source.sh
+	@for file in terraform/envs/openstack/*.tf terraform/envs/lab/*.tf terraform/modules/*/*.tf; do terraform fmt -check "$$file"; done
+	git diff --check
+	@for path in Makefile.openstack scripts/openstack/*.py scripts/openstack/*.sh scripts/openstack/tests/*.py docs/openstack/*.md docs/openstack/topology.json terraform/envs/openstack/*.tf ansible/inventories/openstack/README.md .gitignore; do \
+	  test -f "$$path" && test ! -L "$$path" || exit 1; \
+	  gitleaks stdin --no-banner --redact --log-level error < "$$path"; \
+	done
+
+unit:
+	PYTHONPATH=scripts/openstack python3 -B -m unittest discover -s scripts/openstack/tests
+
+regression:
+	@for test in scripts/tests/test-apply-guard.sh scripts/tests/test-ensure-bucket.sh scripts/tests/test-restore-latest.sh; do \
+	  CHECKPOINT_DISABLE=1 bash "$$test"; \
+	done
