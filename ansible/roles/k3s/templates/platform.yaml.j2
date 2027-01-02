@@ -137,8 +137,8 @@ spec:
     pods: "16"
     requests.cpu: "1"
     requests.memory: 1Gi
-    limits.memory: 3Gi
-    persistentvolumeclaims: "5"
+    limits.memory: {{ k3s_review_memory | default('3Gi') }}
+    persistentvolumeclaims: "{{ k3s_review_volumes | default(5) }}"
     requests.storage: 5Gi
 ---
 # Container không khai báo thì vẫn bị giới hạn.

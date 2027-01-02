@@ -20,7 +20,7 @@
 
 - name: Install the pod egress block
   ansible.builtin.copy:
-    src: pod-egress.service
+    src: "{{ k3s_egress_unit | default('pod-egress.service') }}"
     dest: /etc/systemd/system/pod-egress.service
     owner: root
     group: root

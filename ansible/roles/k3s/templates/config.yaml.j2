@@ -1,5 +1,5 @@
 # {{ ansible_managed }}
-node-name: k3s-1
+node-name: {{ k3s_node_name | default('k3s-1') }}
 node-ip: {{ k3s_address }}
 tls-san:
   - {{ ansible_host }}

@@ -1,0 +1,13 @@
+[Unit]
+Description=Block forwarding to public networks before K3s starts
+Before=k3s.service
+After=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+ExecStart=/bin/sh -ec 'iptables -w -t mangle -N PLATFORM_PODS 2>/dev/null || iptables -w -t mangle -S PLATFORM_PODS >/dev/null; for cidr in 10.42.0.0/16 10.43.0.0/16 192.0.2.0/24; do iptables -w -t mangle -C PLATFORM_PODS -d "$$cidr" -j RETURN 2>/dev/null || iptables -w -t mangle -A PLATFORM_PODS -d "$$cidr" -j RETURN; done; iptables -w -t mangle -C PLATFORM_PODS -j DROP 2>/dev/null || iptables -w -t mangle -A PLATFORM_PODS -j DROP; iptables -w -t mangle -C FORWARD -s 10.42.0.0/16 -m conntrack --ctstate NEW -j PLATFORM_PODS 2>/dev/null || iptables -w -t mangle -I FORWARD -s 10.42.0.0/16 -m conntrack --ctstate NEW -j PLATFORM_PODS'
+
+[Install]
+WantedBy=multi-user.target
+RequiredBy=k3s.service

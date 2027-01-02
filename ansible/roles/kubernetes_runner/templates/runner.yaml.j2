@@ -1,7 +1,7 @@
 {% set token = lookup('ansible.builtin.ini', 'RUNNER_TOKEN_' + (kubernetes_runner_name | upper), type='properties', file=kubernetes_runner_config_dir + '/gitlab-tokens.env') %}
 {% set root_ca = lookup('ansible.builtin.file', kubernetes_runner_config_dir + '/ca/root-ca.crt') %}
 {% set config %}
-concurrent = 2
+concurrent = {{ kubernetes_runner_concurrency | default(2) }}
 check_interval = 3
 shutdown_timeout = 30
 [[runners]]
