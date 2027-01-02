@@ -1,5 +1,5 @@
 # {{ ansible_managed }}
-concurrent = 2
+concurrent = {{ build_runner_concurrency | default(2) }}
 check_interval = 3
 
 {% for runner in build_runner_runners %}
@@ -27,8 +27,8 @@ check_interval = 3
       "/etc/buildkitd.toml:/home/user/.config/buildkit/buildkitd.toml:ro",
 {% endif %}
     ]
-    pull_policy = ["if-not-present"]
-    memory = "2g"
+    pull_policy = ["{{ build_runner_pull_policy | default('if-not-present') }}"]
+    memory = "{{ build_runner_memory | default('2g') }}"
     allowed_privileged_images = []
 {% if runner.image %}
     allowed_images = ["moby/buildkit:*-rootless"]
