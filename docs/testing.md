@@ -9,7 +9,7 @@ Dùng Linux x86-64, Bash và hai checkout cùng cấp. Các test hợp đồng �
     git -C event-registration switch --detach 1895b90f908393b5806eab7b8cd32a724c927d35
     cd gitlab-devsecops-platform
 
-Trên Ubuntu 24.04 với Python 3.14 có venv bên cạnh Python hệ thống, chuẩn bị môi trường riêng. GitHub Actions dùng setup-python cho Python 3.14. Bubblewrap dùng /usr/bin/python3 từ 3.11 trở lên với module hệ thống, không dùng venv.
+Trên Ubuntu 26.04 với Python 3.14 có venv bên cạnh Python hệ thống, chuẩn bị môi trường riêng. GitHub Actions dùng setup-python cho Python 3.14. Bubblewrap dùng /usr/bin/python3 từ 3.11 trở lên với module hệ thống, không dùng venv.
 
     sudo apt-get update
     sudo apt-get install -y git make curl unzip jq shellcheck age bubblewrap python3-yaml python3-jinja2
@@ -45,7 +45,7 @@ Dùng Terraform 1.17.2, Helm 4.3.2 và Gitleaks 8.30.1. Xem [workflow](../.githu
     gitleaks dir --redact .
     gitleaks git --redact --log-opts=--all .
 
-Check tự chạy preflight, unittest, các hợp đồng trong Bubblewrap, syntax và lint Ansible, ShellCheck, render Helm, fmt, link Markdown nội bộ và kiểm tra source. Preflight thử tạo namespace thật. Nếu host chặn unshare, dùng máy Linux có chính sách cho phép Bubblewrap. Không bỏ sandbox. Regression chạy các fixture AWS với lệnh thay thế và plan Terraform local. Không cần AWS CLI, OpenRC, Docker hoặc SSH cho hai target này.
+Check tự chạy preflight, unittest, các hợp đồng trong Bubblewrap, syntax và lint Ansible, ShellCheck, render Helm, fmt, link Markdown nội bộ và kiểm tra source. Preflight thử tạo namespace thật. Workflow dùng profile bwrap-userns-restrict từ gói AppArmor của Ubuntu 26.04 để Bubblewrap có thể cấu hình loopback trong namespace riêng. Nếu host chặn unshare, dùng máy Linux có chính sách cho phép Bubblewrap. Không bỏ sandbox. Regression chạy các fixture AWS với lệnh thay thế và plan Terraform local. Không cần AWS CLI, OpenRC, Docker hoặc SSH cho hai target này.
 
 ## Terraform
 
