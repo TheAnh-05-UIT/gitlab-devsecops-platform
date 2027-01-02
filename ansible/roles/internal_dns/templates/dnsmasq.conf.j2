@@ -1,10 +1,16 @@
 # {{ ansible_managed }}
 # Chỉ phục vụ chính VM này; cổng 53 không mở trong security group.
-listen-address=127.0.0.1,{{ internal_dns_address }}
+listen-address={{ internal_dns_listener | default('127.0.0.1,' ~ internal_dns_address) }}
 bind-dynamic
 no-hosts
 no-resolv
 server={{ internal_dns_upstream }}
+{% if internal_dns_ipv4_build | default(false) | bool %}
+filter-AAAA
+server={{ internal_dns_build_fallback }}
+all-servers
+fast-dns-retry=500,5000
+{% endif %}
 
 # Tên nội bộ không khai báo thì trả NXDOMAIN, không hỏi ra ngoài.
 local=/{{ internal_dns_domain }}/

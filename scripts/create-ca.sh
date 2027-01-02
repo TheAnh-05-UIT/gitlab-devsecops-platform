@@ -3,7 +3,13 @@
 set -euo pipefail
 
 domain="devsecops.example"
-ca_dir="$HOME/.config/gitlab-devsecops-platform/ca"
+base="$HOME/.config/gitlab-devsecops-platform"
+case "${DEVSECOPS_PROFILE:-aws}" in
+  aws) ;;
+  openstack) base="$HOME/.config/gitlab-devsecops-openstack" ;;
+  *) echo "Unknown profile" >&2; exit 2 ;;
+esac
+ca_dir="$base/ca"
 key="$ca_dir/root-ca.key"
 cert="$ca_dir/root-ca.crt"
 

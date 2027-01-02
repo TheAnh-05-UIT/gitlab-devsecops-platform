@@ -1,4 +1,4 @@
 # {{ ansible_managed }}
 [Resolve]
-DNS={{ internal_dns_address }}
+DNS={{ internal_dns_listener | default(internal_dns_address) }}
 Domains=~{{ internal_dns_domain }}
