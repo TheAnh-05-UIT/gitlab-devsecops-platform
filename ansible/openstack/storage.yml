@@ -1,0 +1,61 @@
+---
+- name: Prepare only approved data disks after attachment review
+  hosts: gitlab:k3s
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  vars_files:
+    - storage-targets.yml.example
+  vars:
+    target: "{{ storage_targets[inventory_hostname] }}"
+    volume_id: "{{ reviewed_data_volumes[inventory_hostname] }}"
+    device: "/dev/disk/by-id/virtio-{{ volume_id[:20] }}"
+  tasks:
+    - name: Require explicit attachment review and two distinct non-boot UUIDs
+      ansible.builtin.assert:
+        that:
+          - deployment_profile == 'openstack'
+          - storage_mount_approved | default(false) | bool
+          - reviewed_data_volumes.keys() | sort == ['gitlab', 'k3s']
+          - reviewed_data_volumes.gitlab[:20] != reviewed_data_volumes.k3s[:20]
+          - volume_id == target.volume
+          - volume_id is match('^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$')
+          - volume_id not in protected_boot_volumes
+    - name: Validate DMI serial size signatures and mount ownership
+      ansible.builtin.script:
+        cmd: "verify-data-disk.sh {{ target.server }} {{ volume_id }} {{ target.size }} {{ target.path }}"
+      register: disk_check
+      changed_when: false
+      check_mode: false
+    - name: Require expected disk condition for this run
+      ansible.builtin.assert:
+        that:
+          - disk_check.stdout | trim in ['blank', 'ext4']
+          - not (require_blank_disk | default(false) | bool) or disk_check.stdout | trim == 'blank'
+    - name: Require separate approval matching the blank volume UUID
+      ansible.builtin.assert:
+        that: volume_id in (approved_format_ids | default([]))
+      when: disk_check.stdout | trim == 'blank'
+    - name: Initialize approved blank data device only
+      community.general.filesystem:
+        dev: "{{ device }}"
+        fstype: ext4
+        force: false
+      when: disk_check.stdout | trim == 'blank'
+    - name: Read filesystem UUID from verified device
+      ansible.builtin.command: "blkid -s UUID -o value {{ device }}"
+      register: filesystem
+      changed_when: false
+    - name: Require a valid UUID
+      ansible.builtin.assert:
+        that: filesystem.stdout is match('^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$')
+    - name: Mount verified filesystem persistently
+      ansible.posix.mount:
+        path: "{{ target.path }}"
+        src: "UUID={{ filesystem.stdout }}"
+        fstype: ext4
+        opts: defaults,nodev,nosuid
+        passno: "2"
+        backup: true
+        state: mounted
