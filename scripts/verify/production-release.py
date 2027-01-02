@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Nghiệm thu bước 5: production, duyệt tay, backup database.
 
-Hai kiểu rollback cần nhiều pipeline nên nằm ở scripts/drills/step-05.py.
+Hai kiểu rollback cần nhiều pipeline nên nằm ở scripts/drills/production-rollback.py.
 """
 
 import json

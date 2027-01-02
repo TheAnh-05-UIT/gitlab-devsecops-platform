@@ -223,8 +223,8 @@ steps() {
     pending=$((pending + $(grep -c '^CHỜ' "$work/$step.log")))
   done
 }
-steps step-02 step-03 step-05 step-06
-steps step-04 step-07 step-08
+steps gitlab-platform runner-isolation production-release monitoring
+steps staging-pipeline gitlab-recovery review-apps
 
 echo
 [[ "$pending" -eq 0 ]] || echo "$pending mục CHỜ, không tính là đạt."

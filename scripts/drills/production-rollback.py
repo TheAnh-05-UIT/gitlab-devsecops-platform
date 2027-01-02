@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Thử hai kiểu rollback production bằng bản phát hành lỗi thật, có đo giờ.
 
-    scripts/drills/step-05.py
+    scripts/drills/production-rollback.py
 
 1. Pod không sẵn sàng: Helm tự quay lại, người dùng không bị gián đoạn.
 2. App chạy nhưng trả lỗi 500, kèm migration mới: maintainer bấm quay lại; bản cũ chạy
