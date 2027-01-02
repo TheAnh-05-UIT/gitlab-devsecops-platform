@@ -1,0 +1,64 @@
+name: Validate
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CHECKPOINT_DISABLE: "1"
+    defaults:
+      run:
+        working-directory: gitlab-devsecops-platform
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          path: gitlab-devsecops-platform
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: TheAnh-05-UIT/event-registration
+          ref: 1895b90f908393b5806eab7b8cd32a724c927d35
+          path: event-registration
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.14'
+      - name: Install validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq shellcheck python3-yaml python3-jinja2 age bubblewrap unzip
+          mkdir -p "$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP/bin"
+          curl -fsSLo helm.tgz https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz
+          echo 'd1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983  helm.tgz' | sha256sum -c -
+          tar -xzf helm.tgz --strip-components=1 linux-amd64/helm
+          curl -fsSLo leaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  leaks.tgz' | sha256sum -c -
+          tar -xzf leaks.tgz gitleaks
+          curl -fsSLo terraform.zip https://releases.hashicorp.com/terraform/1.17.2/terraform_1.17.2_linux_amd64.zip
+          echo 'e6f16b2f0b137ee5729caa8c4e79a3bae4ee261acd198a1fcfa8584a6296605b  terraform.zip' | sha256sum -c -
+          unzip terraform.zip terraform
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Scan source and history
+        run: |
+          gitleaks dir --redact --no-banner .
+          gitleaks git --log-opts=--all --redact --no-banner .
+      - name: Prepare Python and Ansible
+        run: |
+          python -m pip install ansible-core==2.22.0 ansible-lint==26.11.1 PyYAML Jinja2
+          ansible-galaxy collection install -r ansible/requirements.yml
+      - name: Check isolated contracts, syntax, lint, charts and links
+        run: make -f Makefile.openstack check
+      - name: AWS offline regression
+        run: make -f Makefile.openstack regression
+      - name: Validate Terraform and run mock plans
+        run: bash scripts/openstack/check-terraform.sh
