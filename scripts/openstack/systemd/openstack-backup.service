@@ -1,0 +1,11 @@
+[Unit]
+Description=Pull and verify encrypted OpenStack lab backups
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/gitlab-devsecops-platform
+Environment=WSL_INTEROP=/run/WSL/1_interop
+Environment=PATH=/usr/local/bin:/usr/bin:/bin:/mnt/c/WINDOWS/System32/WindowsPowerShell/v1.0
+UMask=0077
+TimeoutStartSec=2h
+ExecStart=/bin/bash -c 'rc=0; for db in postgresql gitlab; do python3 -B scripts/openstack/pull_backup.py "$$db" || rc=1; done; exit "$$rc"'

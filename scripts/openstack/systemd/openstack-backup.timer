@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily WSL backup of OpenStack lab
+
+[Timer]
+OnCalendar=*-*-* 20:00:00 UTC
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
