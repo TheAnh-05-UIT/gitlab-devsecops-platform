@@ -1,0 +1,55 @@
+# Activated only in the isolated adoption working directory.
+variable "observed_boot" {
+  type = map(object({
+    image_id              = string
+    size                  = number
+    delete_on_termination = bool
+    key_pair              = string
+    config_drive          = bool
+    port                  = string
+    boot                  = string
+  }))
+  nullable = false
+}
+
+resource "openstack_compute_instance_v2" "existing" {
+  for_each          = var.approved_servers
+  name              = local.nova_names[each.key]
+  flavor_id         = data.openstack_compute_instance_v2.existing[each.key].flavor_id
+  availability_zone = "az-03"
+  key_pair          = var.observed_boot[each.key].key_pair
+  # Import leaves config_drive unset and network.port empty. Verify both via API.
+  network {
+    uuid        = "00000065-0000-4000-8000-000000000000"
+    fixed_ip_v4 = local.fixed_addresses[each.key]
+  }
+  block_device {
+    uuid                  = var.observed_boot[each.key].image_id
+    source_type           = "image"
+    volume_size           = var.observed_boot[each.key].size
+    destination_type      = "volume"
+    boot_index            = 0
+    delete_on_termination = var.observed_boot[each.key].delete_on_termination
+  }
+  lifecycle {
+    prevent_destroy = true
+    precondition {
+      condition = (
+        !var.observed_boot[each.key].config_drive &&
+        each.value == local.adoption[each.key].server &&
+        var.observed_boot[each.key].delete_on_termination &&
+        var.observed_boot[each.key].boot == local.adoption[each.key].boot &&
+        var.observed_boot[each.key].port == local.adoption[each.key].port
+      )
+      error_message = "Unexpected adoption target."
+    }
+  }
+}
+locals {
+  fixed_addresses = { gitlab = "192.0.2.11", runner = "192.0.2.12", k3s = "192.0.2.13" }
+  adoption = {
+    gitlab = { server = "00000066-0000-4000-8000-000000000000", port = "00000067-0000-4000-8000-000000000000", boot = "00000068-0000-4000-8000-000000000000" }
+    runner = { server = "00000069-0000-4000-8000-000000000000", port = "0000006a-0000-4000-8000-000000000000", boot = "0000006b-0000-4000-8000-000000000000" }
+    k3s    = { server = "0000006c-0000-4000-8000-000000000000", port = "0000006d-0000-4000-8000-000000000000", boot = "0000006e-0000-4000-8000-000000000000" }
+  }
+}
