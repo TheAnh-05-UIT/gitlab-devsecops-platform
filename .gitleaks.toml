@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+# The entire reviewed match is a Jinja reference. A literal or another path must fail.
+[[rules]]
+id = "kubernetes-secret-yaml"
+[[rules.allowlists]]
+condition = "AND"
+regexTarget = "match"
+paths = ['^ansible/roles/postgresql/tasks/main[.]yml$']
+regexes = ['^kind: Secret\n      metadata: \{ name: event\-registration\-production\-db, namespace: production \}\n      # Dùng data, không dùng stringData: với stringData kubectl luôn báo có thay đổi\.\n      data:\n        DATABASE_URL: "\{\{ postgresql_url \| b64encode \}\}"\n  register: postgresql[_a-z]*$']
