@@ -1,5 +1,6 @@
 """Run existing contract tests without network, host home or credentials."""
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -27,10 +28,11 @@ def check(key, relative):
         path.write_text(source)
         # No repository, git, cloud config, user environment, host network or devices.
         args = ['bwrap','--die-with-parent','--unshare-all','--clearenv',
-                '--setenv','PATH','/usr/bin:/bin','--setenv','HOME','/tmp',
+                '--setenv','PATH','/tools:/usr/bin:/bin','--setenv','HOME','/tmp',
                 '--setenv','CHECKPOINT_DISABLE','1','--ro-bind','/usr','/usr',
                 '--symlink','usr/bin','/bin','--symlink','usr/lib','/lib',
                 '--symlink','usr/lib64','/lib64','--dev','/dev','--proc','/proc',
+                '--ro-bind',str(Path(shutil.which('terraform')).resolve()),'/tools/terraform',
                 '--tmpfs','/tmp','--ro-bind',work,'/src','--chdir','/tmp',
                 '--ro-bind',str(Path(__file__).with_name('contract_cases.py')),'/checks.py',
                 '--','/usr/bin/python3','-IB','/checks.py',key,'/src/'+path.name]
