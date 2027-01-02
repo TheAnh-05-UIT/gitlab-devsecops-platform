@@ -2,7 +2,7 @@
 # Tạo root CA nội bộ. Người dùng tự chạy; mật khẩu do openssl hỏi trực tiếp.
 set -euo pipefail
 
-domain="devsecops.internal"
+domain="devsecops.example"
 ca_dir="$HOME/.config/gitlab-devsecops-platform/ca"
 key="$ca_dir/root-ca.key"
 cert="$ca_dir/root-ca.crt"

@@ -5,7 +5,7 @@ tls-san:
   - {{ ansible_host }}
 write-kubeconfig-mode: "0600"
 secrets-encryption: true
-# Pod và CoreDNS hỏi dnsmasq của VM, nên thấy được devsecops.internal.
+# Pod và CoreDNS hỏi dnsmasq của VM, nên thấy được devsecops.example.
 resolv-conf: /etc/rancher/k3s/resolv.conf
 disable:
   - metrics-server

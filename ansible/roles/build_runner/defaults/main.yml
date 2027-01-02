@@ -2,7 +2,7 @@
 build_runner_version: 19.6.3-1
 build_runner_domain: "{{ internal_dns_domain }}"
 build_runner_config_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/gitlab-devsecops-platform"
-# image: runner chỉ chạy BuildKit rootless, xem docs/plans/step-03.md.
+# image: runner chỉ chạy BuildKit rootless..
 build_runner_runners:
   - { name: build-mr, image: false }
   - { name: build-protected, image: false }

@@ -1,5 +1,5 @@
 locals {
-  domain = "devsecops.internal"
+  domain = "devsecops.example"
 
   # VM GitLab đang phục vụ. Tên miền nội bộ, Ansible và mọi script đi theo giá trị này.
   # Đổi máy theo docs/restore.md.

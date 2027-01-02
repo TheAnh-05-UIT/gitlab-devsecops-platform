@@ -220,7 +220,7 @@ def ensure_user(gl, group, name, level):
     found = gl.get("/users", username=name)
     user = found[0] if found else None
     if user is None:
-        user = gl.post("/users", username=name, name=name, email=f"{name}@devsecops.internal",
+        user = gl.post("/users", username=name, name=name, email=f"{name}@devsecops.example",
                        password=secrets.token_urlsafe(24), skip_confirmation=True)
         changed(f"tạo tài khoản {name}")
     member = gl.find(f"/groups/{group['id']}/members/{user['id']}")

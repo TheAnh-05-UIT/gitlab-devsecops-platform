@@ -62,8 +62,8 @@ GITLAB_ASSUME_YES=1 gitlab-backup restore BACKUP="$1" force=yes >>/var/log/gitla
 gitlab-ctl reconfigure >>/var/log/gitlab-restore.log 2>&1
 gitlab-ctl restart >/dev/null
 for _ in $(seq 100); do
-  [[ "$(curl -s -o /dev/null -w '%{http_code}' --resolve gitlab.devsecops.internal:443:127.0.0.1 \
-    https://gitlab.devsecops.internal/-/readiness?all=1)" == 200 ]] && exit 0
+  [[ "$(curl -s -o /dev/null -w '%{http_code}' --resolve gitlab.devsecops.example:443:127.0.0.1 \
+    https://gitlab.devsecops.example/-/readiness?all=1)" == 200 ]] && exit 0
   sleep 3
 done
 echo "GitLab không sẵn sàng sau khi khôi phục" >&2

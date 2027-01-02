@@ -8,7 +8,7 @@ import urllib.parse
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 CONFIG = pathlib.Path.home() / ".config/gitlab-devsecops-platform"
-DOMAIN = "devsecops.internal"
+DOMAIN = "devsecops.example"
 
 
 def secret(name, filename="generated.env", required=True):

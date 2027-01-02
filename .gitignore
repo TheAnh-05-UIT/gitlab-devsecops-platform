@@ -25,9 +25,31 @@ id_*
 # Máy cá nhân
 .env
 .env.*
-.claude/settings.local.json
 secrets.env
 generated.env
 *:Zone.Identifier
 
 __pycache__/
+
+# OpenStack local inputs and generated inventory
+/ansible/inventories/openstack/hosts.json
+/terraform/envs/openstack/*.plan
+/terraform/envs/openstack/clouds.yaml
+
+# Local credentials and recovery material
+*openrc*.sh
+openrc
+clouds.yaml
+clouds.yml
+secure.yaml
+gitlab-tokens.env
+gitlab-tokens.tmp
+*.age
+*.agekey
+*.plan
+*.tfplan.json
+*.tfstate.json
+*_gitlab_backup.tar
+*.dump
+/kubeconfig
+/.openstack/

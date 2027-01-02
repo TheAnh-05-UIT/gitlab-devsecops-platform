@@ -4,7 +4,7 @@
 #   scripts/issue-cert.sh --renew  cấp lại tất cả, bản cũ giữ trong certs/old-<thời gian>
 set -euo pipefail
 
-domain="devsecops.internal"
+domain="devsecops.example"
 days=825
 base="$HOME/.config/gitlab-devsecops-platform"
 ca_key="$base/ca/root-ca.key"

@@ -51,9 +51,9 @@ lọc các dịch vụ nội bộ sau của AWS nên không cần rule:
 
 | Tên | IP |
 |---|---|
-| gitlab.devsecops.internal | 10.20.10.20 |
-| registry.devsecops.internal | 10.20.10.20 |
-| *.apps.devsecops.internal | 10.20.30.10 |
+| gitlab.devsecops.example | 10.20.10.20 |
+| registry.devsecops.example | 10.20.10.20 |
+| *.apps.devsecops.example | 10.20.30.10 |
 
 Learner Lab không cho tạo Route 53 zone (`route53:CreateHostedZone` bị từ chối
 theo IAM simulate), nên `enable_private_dns = false` và role `internal_dns` cài

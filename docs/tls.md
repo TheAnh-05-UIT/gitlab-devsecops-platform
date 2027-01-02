@@ -7,7 +7,7 @@
 | `root-ca.key` | Ở nguyên máy bạn, có mật khẩu. Không vào repo, state, VM hay log |
 | `root-ca.crt` | Ansible đưa lên mọi VM; bạn cài vào Windows và WSL |
 
-CA có name constraints: chỉ ký được tên thuộc `devsecops.internal`, không ký được
+CA có name constraints: chỉ ký được tên thuộc `devsecops.example`, không ký được
 IP. Vì vậy chứng chỉ phải dùng tên miền.
 
 ## Cấp chứng chỉ máy chủ
@@ -17,9 +17,9 @@ IP. Vì vậy chứng chỉ phải dùng tên miền.
 
 | File | Tên miền |
 |---|---|
-| `gitlab.crt`, `gitlab.key` | gitlab.devsecops.internal |
-| `registry.crt`, `registry.key` | registry.devsecops.internal |
-| `apps.crt`, `apps.key` | *.apps.devsecops.internal |
+| `gitlab.crt`, `gitlab.key` | gitlab.devsecops.example |
+| `registry.crt`, `registry.key` | registry.devsecops.example |
+| `apps.crt`, `apps.key` | *.apps.devsecops.example |
 
 Thời hạn 825 ngày. Wildcard chỉ khớp một cấp: `a.apps` được, `a.b.apps` không. Đã có
 thì script giữ nguyên; dùng `--renew` để cấp lại, bản cũ chuyển vào `certs/old-*`.
@@ -71,8 +71,8 @@ jq -r '.all as $a | $a.hosts[$a.children.gitlab_active.hosts | keys[0], "k3s-1"]
 Mở Notepad bằng quyền quản trị, sửa `C:\Windows\System32\drivers\etc\hosts`:
 
 ```
-<EIP gitlab>  gitlab.devsecops.internal registry.devsecops.internal
-<EIP k3s-1>   event-registration.apps.devsecops.internal event-registration-staging.apps.devsecops.internal grafana.apps.devsecops.internal
+<EIP gitlab>  gitlab.devsecops.example registry.devsecops.example
+<EIP k3s-1>   event-registration.apps.devsecops.example event-registration-staging.apps.devsecops.example grafana.apps.devsecops.example
 ```
 
 - File hosts không hỗ trợ wildcard: mỗi app mới dưới `*.apps` cần thêm một tên.
@@ -93,7 +93,7 @@ Bước runner:
 
 - gitlab-runner: `tls-ca-file` trong `config.toml`.
 - Docker daemon trên build-runner: dùng kho của VM nhưng chỉ đọc lúc khởi động,
-  phải restart sau khi thêm CA; hoặc `/etc/docker/certs.d/registry.devsecops.internal/ca.crt`.
+  phải restart sau khi thêm CA; hoặc `/etc/docker/certs.d/registry.devsecops.example/ca.crt`.
 - Container chạy job: mount root certificate vào. Công cụ có kho riêng cần chỉ
   đường dẫn, ví dụ `SSL_CERT_FILE` (Trivy), `NODE_EXTRA_CA_CERTS` (Node.js),
   `REQUESTS_CA_BUNDLE` (Python). JVM dùng truststore riêng.

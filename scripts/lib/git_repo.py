@@ -23,7 +23,7 @@ def git_env(token, user="oauth2", host="gitlab"):
         "http.extraHeader": f"Authorization: Basic {basic}",
         "credential.helper": "",
         "user.name": "Platform Automation",
-        "user.email": "automation@devsecops.internal",
+        "user.email": "automation@devsecops.example",
     }
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_CONFIG_COUNT=str(len(settings)))
     for index, (key, value) in enumerate(settings.items()):

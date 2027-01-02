@@ -1,4 +1,4 @@
-# Khôi phục
+# Khôi phục — AWS Academy (lịch sử)
 
 Cần có ở máy quản trị: repo này, AWS credentials còn hiệu lực, và thư mục
 `~/.config/gitlab-devsecops-platform` (khóa riêng `backup-age.key`, CA, chứng chỉ, token).
@@ -37,5 +37,3 @@ sudo -u postgres psql -c 'ALTER DATABASE event_registration RENAME TO event_regi
 sudo -u postgres psql -c 'ALTER DATABASE event_registration_restored RENAME TO event_registration'
 sudo k3s kubectl -n production scale deploy --all --replicas=2
 ```
-
-Số đo thật của lần diễn tập: [evidence/step-07.md](evidence/step-07.md).

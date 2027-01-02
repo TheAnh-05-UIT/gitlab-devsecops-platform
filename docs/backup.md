@@ -1,8 +1,7 @@
-# Backup
+# Backup trên AWS Academy (lịch sử)
 
 Trạng thái: đã triển khai cả 8 điều kiện và thử, trừ một phần của điều kiện 8: heartbeat ra ngoài
-đã bật và gửi được, nhưng chưa thử để quá 26 giờ cho nó báo DOWN. Kết quả:
-[step-05](evidence/step-05.md), [step-06](evidence/step-06.md), [step-07](evidence/step-07.md).
+đã bật và gửi được, nhưng chưa thử để quá 26 giờ cho nó báo DOWN.
 
 ## Khóa mã hóa
 

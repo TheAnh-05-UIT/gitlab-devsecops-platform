@@ -9,8 +9,8 @@ workflow:
     - if: $CI_PIPELINE_SOURCE == "api"
 
 .environment-checks: &environment-checks
-  - nslookup gitlab.devsecops.internal | grep -q 10.20.10
-  - nslookup test.apps.devsecops.internal | grep -q 10.20.30.10
+  - nslookup gitlab.devsecops.example | grep -q 10.20.10
+  - nslookup test.apps.devsecops.example | grep -q 10.20.30.10
   - nslookup github.com > /dev/null
   - test ! -S /var/run/docker.sock
   - test ! -e /etc/gitlab-runner

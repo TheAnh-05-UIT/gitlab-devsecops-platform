@@ -57,7 +57,7 @@ probe() {
 }
 self=$1 gitlab_ip=$2
 for name in gitlab registry test.apps; do
-  echo "dns_$name $(getent ahostsv4 "$name.devsecops.internal" | awk "NR==1{print \$1}")" &
+  echo "dns_$name $(getent ahostsv4 "$name.devsecops.example" | awk "NR==1{print \$1}")" &
 done
 if curl -sS --max-time 20 -o /dev/null https://github.com; then echo "https ok"; else echo "https fail"; fi &
 ca=/usr/local/share/ca-certificates/devsecops-internal-root-ca.crt
@@ -155,9 +155,9 @@ idempotent=1
 report 3 "$idempotent" "make configure chạy lại, changed=0 ở mọi VM và GitLab" "${not_idempotent:-$(log playbook)}"
 
 for host in "${hosts[@]}"; do
-  expect 4 "$host" dns_gitlab "gitlab.devsecops.internal" "$gitlab_ip"
-  expect 4 "$host" dns_registry "registry.devsecops.internal" "$gitlab_ip"
-  expect 4 "$host" dns_test.apps "test.apps.devsecops.internal" 10.20.30.10
+  expect 4 "$host" dns_gitlab "gitlab.devsecops.example" "$gitlab_ip"
+  expect 4 "$host" dns_registry "registry.devsecops.example" "$gitlab_ip"
+  expect 4 "$host" dns_test.apps "test.apps.devsecops.example" 10.20.30.10
 done
 
 # "open" cũng đạt: rule đã mở và từ bước 2 sẽ có GitLab trả lời.
