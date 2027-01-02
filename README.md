@@ -1,5 +1,7 @@
 # GitLab DevSecOps Platform
 
+[![Validate](https://github.com/TheAnh-05-UIT/gitlab-devsecops-platform/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/TheAnh-05-UIT/gitlab-devsecops-platform/actions/workflows/validate.yml)
+
 Làm sao đưa một thay đổi từ Merge Request đến Production trên ba VM, kiểm tra đúng image trước khi phát hành và phục hồi khi bản mới lỗi? Dự án thực hành quy trình này với ứng dụng **Event Registration**, từ quản lý hạ tầng đến diễn tập rollback và khôi phục backup.
 
 Repository này chứa hạ tầng và công cụ vận hành. Repository [event-registration](https://github.com/TheAnh-05-UIT/event-registration) chứa ứng dụng, Dockerfile, Helm chart và pipeline. GitLab nội bộ là nơi chạy CI/CD. Đây là lab OpenStack một node K3s. AWS Academy đã hết hạn.
