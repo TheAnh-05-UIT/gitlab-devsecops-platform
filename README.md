@@ -1,87 +1,125 @@
-# gitlab-devsecops-platform
+# GitLab DevSecOps Platform
 
-Nền tảng DevSecOps tự dựng trên AWS: GitLab CE, Registry, runner cách ly, K3s, pipeline có
-quét bảo mật, review app cho mỗi MR, production duyệt tay, rollback, giám sát, backup mã
-hóa và khôi phục đã diễn tập.
+Làm sao đưa một thay đổi từ Merge Request đến Production trên ba VM, kiểm tra đúng image trước khi phát hành và phục hồi khi bản mới lỗi? Dự án thực hành quy trình này với ứng dụng **Event Registration**, từ quản lý hạ tầng đến diễn tập rollback và khôi phục backup.
 
-```
-              admin (một IP)
-        443 |            | 443, 6443
-     +------v-----+   +--v-------------------------------+
-     | GitLab CE  |   | k3s-1                            |
-     | Registry   |<--+  Traefik                         |
-     +--^------+--+443|  staging  production  review     |
-        |443   |      |  deploy-runner  review-runner    |
-  +-----+----+ |      |  Prometheus, Grafana             |
-  | build-   | |      |  PostgreSQL production (ngoài K3s)|
-  | runner   | |      +----------------------------------+
-  +----------+ v
-             S3: backup mã hóa bằng age, đã kiểm checksum
-```
+Repository này chứa hạ tầng và công cụ vận hành. Repository **event-registration** chứa ứng dụng, Dockerfile, Helm chart và pipeline. GitLab nội bộ là nơi chạy CI/CD. Đây là lab OpenStack một node K3s. AWS Academy đã hết hạn.
 
-Mỗi ô là một VM đang chạy. Máy GitLab cũ (`gitlab`) đã tắt từ lần diễn tập khôi phục, còn giữ
-đĩa. build-runner chạy mã không tin cậy nên không có đường nào tới k3s-1.
+## Đọc và kiểm tra bản portfolio
 
-**Cảnh báo ra ngoài:** mỗi VM tự kiểm dịch vụ của mình và gửi heartbeat tới healthchecks.io; im
-lặng quá hạn thì có email. `make stop` cũng làm heartbeat im lặng, nên hãy Pause ba check trước
-khi tắt nếu không muốn nhận email. Cách cài: [secrets.env.example](secrets.env.example).
+Các địa chỉ TEST-NET, UUID và miền devsecops.example là dữ liệu mẫu. Số đo thuộc lab đã vận hành. Bản công khai không kèm state, credential hay dữ liệu backup. Dùng hai thư mục cùng cấp và xem [prerequisites và cách cấu hình](docs/openstack/deployment.md) trước khi thao tác.
 
-## Luồng giao hàng
+    cd gitlab-devsecops-platform
+    make -f Makefile.openstack check
+    make -f Makefile.openstack regression
 
-```
-MR:   Gitleaks -> Unit Test -> Build -> Trivy -> Publish mr-N/ -> Review app riêng
-main: Gitleaks -> Unit Test -> Build -> Trivy -> Publish -> Staging -> [duyệt tay] -> Production
-```
+Hai lệnh trên chạy offline. Makefile mặc định thuộc AWS, một số target thực hiện thay đổi thật. Không chạy make verify để kiểm tra bản tải về.
 
-- Chỉ image qua được Trivy mới lên Registry. Từ đó mọi môi trường dùng digest, không dùng tag.
-- Production chạy đúng digest đã chạy ở staging.
-- Pod không sẵn sàng thì Helm tự quay lại; app trả lỗi thì bấm `rollback-production`.
+## Kiến trúc
 
-## Bắt đầu
+Mũi tên biểu thị bên khởi tạo kết nối. Các đường nét đứt là thu thập metrics hoặc kiểm tra bên ngoài.
 
-Cần: AWS Learner Lab (profile `aws-academy`), Terraform, Ansible, `jq`, `age`, `make`.
-
-```bash
-cp terraform/envs/lab/terraform.tfvars.example terraform/envs/lab/terraform.tfvars   # rồi sửa
-make bootstrap                 # bucket giữ state
-scripts/create-ca.sh           # CA nội bộ
-scripts/issue-cert.sh          # chứng chỉ máy chủ
-scripts/generate-secrets.sh    # mật khẩu và khóa backup
-make plan && make apply && make inventory
-make configure
-make verify
+```mermaid
+flowchart LR
+  Dev[Developer] -->|Git và MR| GL
+  subgraph G[VM GitLab]
+    GL[GitLab CE]
+    R[Container Registry]
+  end
+  B[VM Build Runner] -->|nhận job| GL
+  B -->|publish| R
+  subgraph K[VM K3s]
+    D[Deployment runners] -->|nhận job| GL
+    D -->|Helm qua API| C[K3s]
+    C -->|pull theo digest| R
+    C --> APP[Event Registration]
+    APP -->|Production| PG[PostgreSQL trên host]
+    M[Prometheus và Grafana] -.-> APP
+    S[Self-check] -.-> APP
+  end
+  M -.-> G
+  S -.-> H[Healthchecks.io]
+  B -.-> H
+  G -.-> H
+  W[WSL và kho backup age] -->|SSH pull| G
+  W -->|SSH pull| PG
+  W -.-> H
 ```
 
-App `event-registration` nằm ở repo riêng, trên chính GitLab này:
-`scripts/app-release.py "Tiêu đề MR"` đưa commit từ `~/event-registration` vào `main`.
+GitLab và Registry ở ngoài cluster để vẫn truy cập được khi riêng K3s hỏng. Build Runner xử lý mã MR trên VM riêng. K3s chạy ứng dụng, runner triển khai và monitoring. PostgreSQL Production nằm ngoài Kubernetes nhưng cùng máy K3s.
 
-## Lệnh hay dùng
+## Công nghệ và mục tiêu
 
-| Lệnh | Việc |
+| Trách nhiệm | Công nghệ và quyết định |
 |---|---|
-| `make start`, `make stop` | Bật, tắt các VM. Tắt khi không dùng để đỡ tốn tiền |
-| `make verify` | Nghiệm thu 8 bước, in PASS, FAIL hoặc CHỜ |
-| `scripts/pipelines.py event-registration` | Xem pipeline và log job hỏng |
-| `scripts/demo.py` | Chạy kịch bản demo từ MR có secret tới rollback |
-| `scripts/drills/` | Diễn tập sự cố |
-| `scripts/restore-db.sh`, `scripts/restore-gitlab.sh` | Khôi phục từ S3 |
+| Hạ tầng | Terraform tiếp quản VM có sẵn và quản lý data volume. Ansible cấu hình máy theo inventory riêng |
+| Kiểm tra thay đổi | GitLab CE điều phối Gitleaks, pytest và kiểm tra chính sách phát hành |
+| Đóng gói | Docker executor chạy BuildKit rootless. Trivy kiểm image trước khi Crane đẩy lên Registry |
+| Phát hành | Helm triển khai theo digest. K3s, Traefik và CoreDNS phục vụ lưu lượng nội bộ |
+| Nghiệp vụ | Nginx phục vụ giao diện, Flask truy cập PostgreSQL, migration có chính sách riêng cho dữ liệu mẫu |
+| Vận hành | Prometheus thu metrics, Grafana hiển thị, Healthchecks.io phát hiện mất heartbeat từ bên ngoài |
+| Phục hồi | WSL nhận backup mã hóa age, đối chiếu SHA-256 và chạy restore cô lập bằng Docker |
 
-Mở trình duyệt: cài CA và sửa file hosts theo [docs/tls.md](docs/tls.md), rồi vào
-`https://gitlab.devsecops.example`, `https://event-registration.apps.devsecops.example`,
-`https://grafana.apps.devsecops.example`.
+## Từ commit đến Production
 
-## Cách làm
+```mermaid
+flowchart TD
+  MR[Push vào MR] --> G
+  Main[Merge vào protected main] --> G[Gitleaks]
+  G --> T[Unit test và release policy]
+  T --> B[Rootless BuildKit tạo hai tar]
+  B --> S[Trivy và SHA-256]
+  S --> P[Publish Registry và lưu hai digest]
+  P -->|MR| R[Review App và cleanup]
+  P -->|main| ST[Staging và smoke có ghi thử]
+  ST --> V[Manifest đã kiểm tra]
+  V --> M[Manual job Production]
+  M --> H[Kiểm HEAD và promote cùng hai digest]
+  H --> D[Helm rollout]
+  D -->|Không Ready| F[Rollback nếu có bản trước]
+  D -->|Ready| X[Smoke chỉ đọc]
+  X -->|Lỗi và không drift| F
+  X -->|Đạt| OK[Theo dõi dịch vụ]
+```
 
-Đây là **môi trường lab** (AWS Academy Learner Lab), không phải hệ thống phục vụ người dùng thật.
+Mỗi gate bắt buộc phải đạt trước bước tiếp theo. Job thủ công GitLab CE do người có quyền kích hoạt, không chứng minh phê duyệt độc lập nhiều người. Tag chỉ phục vụ tra cứu. Hai lần build cùng commit trong lab đã tạo ra digest khác nhau.
 
-## Tài liệu
+## Bảo mật và giới hạn
 
-| File | Nội dung |
+- Bảy runner registration trên hai VM thực thi job. Protected ref, runner khóa theo project, ServiceAccount, RBAC và NetworkPolicy giới hạn quyền. Các executor build vẫn chia sẻ một Docker host.
+- TLS dùng CA nội bộ. Khóa giải mã backup nằm ngoài VM. Không đưa token, key, state, inventory sinh tự động hoặc raw evidence vào Git.
+- K3s một node là điểm lỗi chung của ứng dụng và database. Hai replica hỗ trợ rolling update. Chưa thử HA, mất toàn vùng hay dựng lại toàn bộ từ trắng. Backup trên laptop phụ thuộc WSL và tình trạng thiết bị.
+
+## Kết quả lab ngày 02/01/2027
+
+| Phép thử | Quan sát |
 |---|---|
-| [docs/network.md](docs/network.md) | Mạng và bảng cổng |
-| [docs/backup.md](docs/backup.md), [docs/restore.md](docs/restore.md) | Backup và khôi phục |
-| [docs/aws-limits.md](docs/aws-limits.md) | Giới hạn của Learner Lab |
+| Phát hành | Job 114 đưa A lên Production. Sau hai diễn tập, bốn imageID và checksum dữ liệu thử khớp A ở revision 5 |
+| Lỗi readiness | Khoảng 91 giây từ probe lỗi tới thu hồi replica B cuối |
+| Lỗi smoke | 43,06 giây từ báo lỗi đến smoke A đạt. Hai mẫu API version trả khác 200 |
+| Backup theo lịch | Timer WSL chạy lúc 03:00:09 UTC+7. Hai bộ backup PostgreSQL và GitLab qua kiểm tra checksum. Đây là một chu kỳ đã quan sát |
+| Restore cô lập | GitLab 497 giây gồm tải artifact và Registry. PostgreSQL 9 giây. Chưa xác lập RTO/RPO toàn hệ thống |
 
-## Giấy phép
+Xem [điều kiện đo, digest và giới hạn](docs/openstack/portfolio.md). Các kết quả thuộc các release được ghi nhận, không đảm bảo trạng thái live hiện tại.
+
+## Bản đồ repository
+
+| Đường dẫn | Trách nhiệm |
+|---|---|
+| [terraform](terraform/) | Root OpenStack, root lab AWS và module AWS |
+| [ansible](ansible/) | Role dùng chung, playbook và inventory theo môi trường |
+| [scripts/openstack](scripts/openstack/) | Discovery, guard, backup, restore và test offline |
+| [gitlab](gitlab/) | Project smoke-test kiểm runner trong lab AWS |
+| [Makefile.openstack](Makefile.openstack) | Điểm vào kiểm tra offline. Makefile mặc định dành cho AWS |
+| [docs](docs/) | Kỹ thuật, bằng chứng đã tóm tắt và giới hạn đo |
+
+## Đọc theo nhu cầu
+
+- **Kiến trúc** · [Hai môi trường và trust boundaries](docs/openstack/architecture.md) · [Ma trận trách nhiệm](docs/openstack/components.md)
+- **Triển khai** · [Điều kiện và thứ tự thực hiện](docs/openstack/deployment.md) · [Client CA Trust Setup](docs/tls.md#client-ca-trust-setup)
+- **Vận hành** · [Runbook theo profile](docs/openstack/operations.md) · [Chẩn đoán sự cố](docs/openstack/troubleshooting.md)
+- **Thẩm định** · [Kết quả thực nghiệm](docs/openstack/portfolio.md)
+- **AWS lịch sử** · [Giới hạn Academy](docs/aws-limits.md) · [Mạng](docs/network.md) · [Backup](docs/backup.md) · [Restore](docs/restore.md)
+
+## License
 
 [MIT](LICENSE)
