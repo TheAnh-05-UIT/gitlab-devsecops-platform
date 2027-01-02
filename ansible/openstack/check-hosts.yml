@@ -1,0 +1,13 @@
+---
+- name: Check OpenStack host prerequisites
+  hosts: all
+  gather_facts: true
+  become: false
+  tasks:
+    - name: Verify deployment profile, hostname, and memory
+      ansible.builtin.assert:
+        that:
+          - deployment_profile == "openstack"
+          - ansible_facts.hostname == inventory_hostname
+          - inventory_hostname in ["runner", "gitlab", "k3s"]
+          - ansible_facts.memtotal_mb >= (1750 if inventory_hostname == "runner" else 3500)
