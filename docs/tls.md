@@ -24,62 +24,57 @@ IP. Vì vậy chứng chỉ phải dùng tên miền.
 Thời hạn 825 ngày. Wildcard chỉ khớp một cấp: `a.apps` được, `a.b.apps` không. Đã có
 thì script giữ nguyên; dùng `--renew` để cấp lại, bản cũ chuyển vào `certs/old-*`.
 
-## Tin CA trên WSL
+## Client CA Trust Setup
 
-```bash
-sudo cp ~/.config/gitlab-devsecops-platform/ca/root-ca.crt \
-  /usr/local/share/ca-certificates/devsecops-internal-root-ca.crt
-sudo chmod 644 /usr/local/share/ca-certificates/devsecops-internal-root-ca.crt
-sudo update-ca-certificates
-```
+### Chọn CA và xác minh danh tính
 
-## Tin CA trên Windows
+Máy khách chỉ cần chứng chỉ công khai root-ca.crt từ quản trị viên qua kênh đã xác thực. Không sao chép root-ca.key. Với OpenStack, bản công khai sau khi cấp nằm tại ~/.config/gitlab-devsecops-openstack/ca/root-ca.crt, kể cả khi dùng --shared-ca. Đường dẫn ở đầu trang thuộc profile AWS. Máy khách độc lập có thể dùng file đã nhận ở đường dẫn riêng.
 
-Từ WSL, chép certificate (không phải khóa) sang Windows:
+Đối chiếu SHA-256 với fingerprint do quản trị viên xác nhận qua kênh khác. Kiểm tra thời hạn, CA:TRUE và ràng buộc tên miền. Dừng nếu khác. Miền devsecops.example bên dưới là ví dụ, phải dùng đúng tên trong SAN của môi trường. Không cấp lại CA chỉ để xử lý lỗi trust.
 
-```bash
-cp ~/.config/gitlab-devsecops-platform/ca/root-ca.crt /mnt/c/Users/<tên>/Downloads/
-```
+    CA="$HOME/.config/gitlab-devsecops-openstack/ca/root-ca.crt"
+    openssl x509 -in "$CA" -noout -subject -dates -fingerprint -sha256
+    openssl x509 -in "$CA" -noout -ext basicConstraints,nameConstraints
 
-Trong PowerShell, không cần quyền quản trị:
+### DNS máy khách
 
-```powershell
-Import-Certificate -FilePath "$HOME\Downloads\root-ca.crt" -CertStoreLocation Cert:\CurrentUser\Root
-```
+Ưu tiên DNS nội bộ. Nếu máy khách không dùng DNS đó, lấy Floating IP đã xác minh từ inventory OpenStack. Với AWS lịch sử dùng Elastic IP tương ứng. Khai báo từng tên trong file hosts của Windows hoặc /etc/hosts của Linux nếu cần. WSL có thể tự sinh lại file hosts. Kiểm tra kết quả trong từng môi trường. File hosts không hỗ trợ wildcard, cần thêm hostname riêng cho mỗi Review App.
 
-Windows hiện hộp thoại xác nhận. So fingerprint với kết quả của lệnh sau rồi mới
-đồng ý (Windows hiện SHA-1):
+    <GitLab-IP> gitlab.devsecops.example registry.devsecops.example
+    <K3s-IP> event-registration.apps.devsecops.example event-registration-staging.apps.devsecops.example grafana.apps.devsecops.example
 
-```bash
-openssl x509 -in ~/.config/gitlab-devsecops-platform/ca/root-ca.crt -noout -fingerprint -sha1
-```
+### WSL và Ubuntu
 
-Chrome và Edge dùng kho này. Nếu Firefox vẫn báo lỗi, bật
-`security.enterprise_roots.enabled` trong `about:config`.
+Ưu tiên tin cậy theo từng lệnh. Kiểm tra SNI và hostname trước khi cài toàn hệ thống.
 
-Gỡ khi không dùng nữa: mở `certmgr.msc`, Trusted Root Certification Authorities,
-xóa "DevSecOps Internal Root CA".
+    host=gitlab.devsecops.example
+    getent hosts "$host"
+    openssl s_client -connect "$host:443" -servername "$host" -CAfile "$CA" -verify_hostname "$host" -verify_return_error </dev/null
+    curl --cacert "$CA" -fsS "https://$host/-/readiness"
+    curl --cacert "$CA" -sS -o /dev/null -w '%{http_code}\n' https://registry.devsecops.example/v2/
 
-## File hosts
+Yêu cầu verify code 0. Registry có thể trả 401 khi chưa đăng nhập. Lỗi xác thực TLS phải được xử lý trước HTTP. Nếu cần trust toàn máy, kiểm tra file đích chưa tồn tại và chỉ cài trên máy được phép.
 
-Máy bạn không dùng DNS nội bộ nên phải khai tên bằng tay. Lấy hai Elastic IP:
+    dest=/usr/local/share/ca-certificates/devsecops-internal-root-ca.crt
+    if ! sudo test -e "$dest"; then
+      sudo install -m 0644 "$CA" "$dest" && sudo update-ca-certificates
+    fi
+    curl -fsS "https://$host/-/readiness"
 
-```bash
-jq -r '.all as $a | $a.hosts[$a.children.gitlab_active.hosts | keys[0], "k3s-1"].ansible_host' ansible/inventory/hosts.json
-```
+### Windows
 
-Mở Notepad bằng quyền quản trị, sửa `C:\Windows\System32\drivers\etc\hosts`:
+Lưu file công khai vào Downloads. Trong PowerShell, tính SHA-256 trên DER, đối chiếu độc lập trước khi chạy lệnh import. Chỉ thêm vào kho của người dùng hiện tại.
 
-```
-<EIP gitlab>  gitlab.devsecops.example registry.devsecops.example
-<EIP k3s-1>   event-registration.apps.devsecops.example event-registration-staging.apps.devsecops.example grafana.apps.devsecops.example
-```
+    $path = Join-Path $HOME 'Downloads\root-ca.crt'
+    $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($path)
+    $hash = [System.Security.Cryptography.SHA256]::Create()
+    [BitConverter]::ToString($hash.ComputeHash($cert.RawData)).Replace('-', ':')
 
-- File hosts không hỗ trợ wildcard: mỗi app mới dưới `*.apps` cần thêm một tên.
-- WSL mặc định chép file hosts của Windows vào `/etc/hosts` khi khởi động. Chạy
-  `wsl --shutdown` rồi mở lại để cập nhật. Nếu đã đặt `generateHosts = false`
-  trong `/etc/wsl.conf` thì sửa thêm `/etc/hosts`.
-- Elastic IP giữ nguyên khi stop/start, nhưng đổi sau `make destroy`.
+Sau khi đã xác minh fingerprint, thực hiện riêng lệnh sau.
+
+    Import-Certificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\Root
+
+Mở lại trình duyệt, kiểm tra chuỗi chứng chỉ GitLab, Grafana và Staging. Windows, WSL và một số trình duyệt có kho CA riêng. Nếu vẫn lỗi, kiểm tra DNS, tên SAN, thời gian máy và kho mà ứng dụng thực sự dùng. Không tắt TLS verification. Khi kết thúc lab, chỉ gỡ chứng chỉ đã đối chiếu fingerprint nếu không còn dịch vụ nào phụ thuộc vào CA dùng chung.
 
 ## Nơi phải tin CA ở các bước sau
 
