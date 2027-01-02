@@ -1,0 +1,31 @@
+{
+  "gitlab": [
+    "readiness",
+    "registry"
+  ],
+  "runner": [
+    "offline",
+    "queue"
+  ],
+  "k3s": [
+    "node",
+    "pods",
+    "disk"
+  ],
+  "application": [
+    "health",
+    "errors"
+  ],
+  "postgresql": [
+    "connections",
+    "storage"
+  ],
+  "backup": [
+    "age",
+    "restore"
+  ],
+  "external": [
+    "heartbeat",
+    "delivery"
+  ]
+}
