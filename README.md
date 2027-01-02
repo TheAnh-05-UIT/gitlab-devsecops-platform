@@ -2,11 +2,11 @@
 
 Làm sao đưa một thay đổi từ Merge Request đến Production trên ba VM, kiểm tra đúng image trước khi phát hành và phục hồi khi bản mới lỗi? Dự án thực hành quy trình này với ứng dụng **Event Registration**, từ quản lý hạ tầng đến diễn tập rollback và khôi phục backup.
 
-Repository này chứa hạ tầng và công cụ vận hành. Repository **event-registration** chứa ứng dụng, Dockerfile, Helm chart và pipeline. GitLab nội bộ là nơi chạy CI/CD. Đây là lab OpenStack một node K3s. AWS Academy đã hết hạn.
+Repository này chứa hạ tầng và công cụ vận hành. Repository [event-registration](https://github.com/TheAnh-05-UIT/event-registration) chứa ứng dụng, Dockerfile, Helm chart và pipeline. GitLab nội bộ là nơi chạy CI/CD. Đây là lab OpenStack một node K3s. AWS Academy đã hết hạn.
 
 ## Đọc và kiểm tra bản portfolio
 
-Các địa chỉ TEST-NET, UUID và miền devsecops.example là dữ liệu mẫu. Số đo thuộc lab đã vận hành. Bản công khai không kèm state, credential hay dữ liệu backup. Dùng hai thư mục cùng cấp và xem [prerequisites và cách cấu hình](docs/openstack/deployment.md) trước khi thao tác.
+Các địa chỉ TEST-NET, UUID và miền devsecops.example là dữ liệu mẫu. Số đo thuộc lab đã vận hành. Bản công khai không kèm state, credential hay dữ liệu backup. Dùng hai thư mục cùng cấp và xem [kiểm thử offline](docs/testing.md) và [cách cấu hình](docs/openstack/deployment.md) trước khi thao tác.
 
     cd gitlab-devsecops-platform
     make -f Makefile.openstack check
@@ -123,3 +123,11 @@ Xem [điều kiện đo, digest và giới hạn](docs/openstack/portfolio.md). 
 ## License
 
 [MIT](LICENSE)
+
+## Demo and Operational Evidence
+
+[Xem kết quả vận hành OpenStack](docs/openstack/portfolio.md) để đối chiếu pipeline 11, Review App và phục hồi cô lập. GitLab mất 497 giây trong lần thử có kiểm tra tải artifact qua HTTP và pull từ Registry. Đây là thời gian của bài thử cô lập. Khi kiểm tra giám sát, Prometheus thu thập metrics từ hai Pod backend Production và một Pod Staging.
+
+## Development Approach
+
+Chủ dự án chọn mô hình ba VM, tạo máy trên OpenStack, chạy cấp chứng chỉ với CA dùng chung, thực hiện backup state và restore cô lập, xác nhận email DOWN/UP và phê duyệt phát hành. AI hỗ trợ viết cấu hình, tự động hóa triển khai, kiểm thử, phân tích sự cố và biên soạn tài liệu.
