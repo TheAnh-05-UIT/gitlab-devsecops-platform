@@ -1,0 +1,10 @@
+      - alert: BuildRunnerUnavailable
+        expr: platform_build_online < 4 or absent(platform_build_online)
+        for: 3m
+        labels: { severity: critical }
+        annotations: { summary: "Thiếu runner build hoặc mất số liệu GitLab" }
+      - alert: BuildQueueDelayed
+        expr: platform_build_oldest_seconds > 900
+        for: 2m
+        labels: { severity: warning }
+        annotations: { summary: "Job build chờ quá 15 phút" }

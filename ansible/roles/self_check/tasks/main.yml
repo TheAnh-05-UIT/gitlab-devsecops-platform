@@ -76,6 +76,9 @@
       [Service]
       Type=oneshot
       Environment=DOMAIN={{ self_check_domain }}
+      {% if self_check_project_id is defined and self_check_name == 'gitlab' %}
+      Environment=BUILD_PROJECT_ID={{ self_check_project_id | int }}
+      {% endif %}
       ExecStart=/usr/local/sbin/self-check {{ self_check_name }}
       TimeoutStartSec=50
     owner: root

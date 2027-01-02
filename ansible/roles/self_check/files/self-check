@@ -37,8 +37,40 @@ certificate() {
 # backup <tên> <file>: thời điểm bản backup cuối đã kiểm xong.
 backup() { [[ ! -e "$2" ]] || metric "self_check_backup_last_success_seconds{backup=\"$1\"}" "$(stat -c %Y "$2")"; }
 
+# shellcheck disable=SC2329  # Invoked by check.
+build_metrics() {
+  [[ $BUILD_PROJECT_ID =~ ^[1-9][0-9]*$ ]] || return 1
+  local result
+  result="$(timeout 10 /opt/gitlab/bin/gitlab-psql -XAtq -v ON_ERROR_STOP=1 <<SQL
+BEGIN READ ONLY;
+SET LOCAL statement_timeout='5s';
+WITH wanted AS (
+  SELECT id, name FROM tags WHERE name IN ('build-mr','image-mr','build-protected','image-protected')
+), queue AS (
+  SELECT created_at FROM ci_pending_builds b WHERE project_id=$BUILD_PROJECT_ID
+  AND EXISTS (SELECT 1 FROM wanted WHERE id=ANY(b.tag_ids))
+)
+SELECT 'platform_build_pending ' || count(*) FROM queue
+UNION ALL SELECT 'platform_build_oldest_seconds ' || COALESCE(extract(epoch FROM now()-min(created_at))::int,0) FROM queue
+UNION ALL SELECT 'platform_build_online ' || count(DISTINCT r.description)
+FROM ci_runners r JOIN ci_runner_projects p ON r.id=p.runner_id
+WHERE p.project_id=$BUILD_PROJECT_ID AND r.active AND r.description IN (SELECT name FROM wanted)
+AND r.contacted_at > now()-interval '2 hours';
+COMMIT;
+SQL
+)" || return 1
+  printf '%s\n' "$result" >> "$work"
+}
+
 case "$name" in
+  runner)
+    check runner systemctl is-active --quiet gitlab-runner
+    check docker systemctl is-active --quiet docker
+    check registration timeout 25 gitlab-runner verify
+    check disk-root disk /
+    ;;
   gitlab)
+    if [[ -n ${BUILD_PROJECT_ID:-} ]]; then check runner_metrics build_metrics; fi
     # /-/readiness chỉ trả lời cho localhost.
     check gitlab http 200 "gitlab.$DOMAIN" '/-/readiness?all=1' 127.0.0.1
     check registry http 401 "registry.$DOMAIN" /v2/
@@ -47,6 +79,24 @@ case "$name" in
     certificate "gitlab.$DOMAIN"
     backup gitlab /var/lib/gitlab-backup/last-success.json
     backup database /var/lib/db-backup-relay/last-success.json
+    ;;
+  staging)
+    check postgresql pg_isready -q -h 127.0.0.1 -p 5432
+    check k3s systemctl is-active --quiet k3s
+    check disk-root disk /
+    check disk-data disk /var/lib/postgresql
+    node_ok=$healthy
+    check staging http 200 "event-registration-staging.apps.$DOMAIN" /api/events
+    certificate "event-registration-staging.apps.$DOMAIN"
+    # Independent application checks on the shared OpenStack node.
+    if [[ -s /etc/self-check/heartbeat-production ]]; then
+      staging_ok=$healthy
+      healthy=$node_ok
+      check production http 200 "event-registration.apps.$DOMAIN" /api/events
+      certificate "event-registration.apps.$DOMAIN"
+      production_ok=$healthy
+      healthy=$((staging_ok && production_ok))
+    fi
     ;;
   production)
     # Đi qua Traefik, frontend, backend tới PostgreSQL.
@@ -62,6 +112,15 @@ metric self_check_timestamp_seconds "$(date +%s)"
 chmod 0644 "$work"
 mv "$work" "$metrics"
 
-[[ "$healthy" == 1 ]] || exit 0
-/usr/local/sbin/heartbeat "$name"
-exit 0
+if [[ "$name" != staging ]]; then
+  [[ "$healthy" == 1 ]] && /usr/local/sbin/heartbeat "$name"
+  exit 0
+fi
+result=0
+if [[ "${staging_ok:-$healthy}" == 1 ]]; then
+  /usr/local/sbin/heartbeat "$name" || result=1
+fi
+if [[ "${production_ok:-0}" == 1 ]]; then
+  /usr/local/sbin/heartbeat production || result=1
+fi
+exit "$result"

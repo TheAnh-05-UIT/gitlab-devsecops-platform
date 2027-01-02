@@ -1,0 +1,77 @@
+---
+- name: Require project-scoped runner registration and authorization checks
+  hosts: all
+  tags: [always]
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Refuse unauthorized installation
+      ansible.builtin.assert:
+        that:
+          - deployment_profile == 'openstack'
+          - openstack_change_approved | default(false) | bool
+          - openstack_runner_registration_reviewed | default(false) | bool
+          - openstack_database_isolation_verified | default(false) | bool
+
+- name: Install separate build host
+  hosts: runner
+  become: true
+  vars_files: [profile.yml, ../inventories/openstack/resource_budget.json]
+  roles: [docker, build_runner]
+
+- name: Configure application node runners and monitoring
+  hosts: k3s
+  become: true
+  vars_files: [profile.yml, ../inventories/openstack/resource_budget.json]
+  tasks:
+    - name: Deploy one runner identity per namespace
+      tags: [deploy_runners]
+      ansible.builtin.include_role:
+        name: kubernetes_runner
+        apply:
+          tags: [deploy_runners]
+      vars:
+        kubernetes_runner_name: "{{ item.key }}"
+        kubernetes_runner_namespace: "{{ item.value }}"
+        kubernetes_runner_pull_namespaces: ["{{ item.key }}"]
+        kubernetes_runner_pull_token: "{{ (item.key | upper) ~ '_PULL_TOKEN' }}"
+      loop: "{{ k3s_environments | dict2items }}"
+    - name: Check live Grafana sizing against the application node budget
+      tags: [observability]
+      ansible.builtin.assert:
+        that:
+          - monitoring_grafana_request_mib <= monitoring_grafana_mib
+          - monitoring_grafana_mib <= 512
+          - >-
+            monitoring_grafana_mib + (monitoring_prometheus_mib | int) + postgresql_budget_mib
+            + system_reserved_mib + workloads_budget_mib <= 3800
+    - name: Install Prometheus and Grafana
+      tags: [observability]
+      vars:
+        monitoring_app_namespaces: [staging, production]
+      ansible.builtin.include_role:
+        name: monitoring
+        apply:
+          tags: [observability]
+
+- name: Configure external heartbeat checks
+  hosts: gitlab:k3s:runner
+  become: true
+  vars_files: [profile.yml]
+  vars:
+    self_check_project_id: 1
+    self_check_name: "{{ 'staging' if inventory_hostname == 'k3s' else inventory_hostname }}"
+    self_check_exporter_address: "{{ '127.0.0.1' if inventory_hostname != 'k3s' else internal_dns_address }}"
+    self_check_heartbeats: "{{ heartbeat_profiles[inventory_hostname] }}"
+    heartbeat_profiles:
+      gitlab:
+        gitlab: HEARTBEAT_URL_GITLAB
+      # Only the WSL receiver can attest successful transfer and verification.
+      runner:
+        runner: HEARTBEAT_URL_RUNNER
+      k3s:
+        staging: HEARTBEAT_URL_STAGING
+        production: HEARTBEAT_URL_PRODUCTION
+  roles:
+    - role: self_check
+      tags: [exporters]
