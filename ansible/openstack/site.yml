@@ -1,0 +1,109 @@
+---
+- name: Require approved OpenStack prerequisites on the controller
+  hosts: all
+  tags: [always]
+  gather_facts: false
+  any_errors_fatal: true
+  vars_files: [profile.yml, ../inventories/openstack/resource_budget.json]
+  tasks:
+    - name: Refuse other profiles and incomplete release inputs
+      ansible.builtin.assert:
+        that:
+          - deployment_profile == 'openstack'
+          - groups.all | sort == ['gitlab', 'k3s', 'runner']
+          - openstack_change_approved | default(false) | bool
+          - openstack_storage_reviewed | default(false) | bool
+          - openstack_backup_ready | default(false) | bool
+          - openstack_resolver is defined
+          - openstack_resolver not in ['169.254.169.253', '127.0.0.1', '127.0.0.53']
+          - approved_swap_mib | default(0) | int > 0
+          - build_concurrency == 1
+          - build_memory_mib <= 1280
+          - review_max_apps == 1
+
+- name: Prepare Ubuntu hosts without changing netplan or partitions
+  hosts: all
+  become: true
+  any_errors_fatal: true
+  vars_files: [profile.yml]
+  pre_tasks:
+    - name: Require supported OS and correct host
+      tags: [prepare]
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.distribution_version == '24.04'
+          - ansible_facts.hostname == inventory_hostname
+          - ansible_facts.default_ipv4.address == internal_dns_address
+    - name: Install OS dependencies
+      tags: [prepare]
+      ansible.builtin.apt:
+        name: [ca-certificates, python3-debian, python3-psycopg2, curl, jq, age]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+    - name: Prepare swap on GitLab and isolated build host
+      ansible.builtin.import_role:
+        name: gitlab
+        tasks_from: swap
+      vars:
+        gitlab_swap_mb: "{{ 2048 if inventory_hostname == 'runner' else approved_swap_mib }}"
+      when: inventory_hostname in ['gitlab', 'runner']
+      tags: [prepare]
+  roles:
+    - role: internal_dns
+      tags: [prepare, container_dns]
+    - role: internal_ca
+      tags: [trust]
+
+- name: Configure GitLab CE and integrated Registry
+  hosts: gitlab
+  become: true
+  any_errors_fatal: true
+  vars_files: [profile.yml]
+  pre_tasks:
+    - name: Require prepared GitLab data mount
+      ansible.builtin.command: mountpoint /var/opt/gitlab
+      changed_when: false
+  roles: [gitlab]
+
+- name: Configure application node and dedicated PostgreSQL
+  hosts: k3s
+  become: true
+  any_errors_fatal: true
+  vars_files: [profile.yml, ../inventories/openstack/resource_budget.json]
+  pre_tasks:
+    - name: Require prepared PostgreSQL mount
+      tags: [cluster, database]
+      ansible.builtin.command: mountpoint /var/lib/postgresql
+      changed_when: false
+    - name: Prepare PostgreSQL privilege separation
+      ansible.builtin.apt:
+        name: acl
+        state: present
+      tags: [database]
+    - name: Create PostgreSQL unit override directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/postgresql@17-main.service.d
+        state: directory
+        mode: "0755"
+      tags: [database]
+    - name: Reject pod traffic without a K3s network policy verdict before PostgreSQL listens
+      notify: Reload PostgreSQL units
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/postgresql@17-main.service.d/pod-access.conf
+        mode: "0644"
+        content: |
+          [Service]
+          ExecStartPre=+/bin/sh -ec '/usr/sbin/iptables -w -C INPUT -s 10.42.0.0/16 -p tcp --dport 5432 -j REJECT 2>/dev/null || \
+            /usr/sbin/iptables -w -A INPUT -s 10.42.0.0/16 -p tcp --dport 5432 -j REJECT'
+      tags: [database]
+  handlers:
+    - name: Reload PostgreSQL units
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+  roles:
+    - role: k3s
+      tags: [cluster]
+    - role: postgresql
+      tags: [database]

@@ -1,0 +1,12 @@
+{
+  "build_concurrency": 1,
+  "build_memory_mib": 1024,
+  "review_max_apps": 1,
+  "review_ttl_hours": 12,
+  "prometheus_retention_days": 3,
+  "prometheus_limit_mib": 384,
+  "grafana_limit_mib": 256,
+  "postgresql_budget_mib": 512,
+  "system_reserved_mib": 1024,
+  "workloads_budget_mib": 1280
+}

@@ -1,0 +1,38 @@
+---
+# Dùng thư mục riêng, không lấy bí mật từ AWS.
+openstack_config_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/gitlab-devsecops-openstack"
+internal_ca_cert_path: "{{ openstack_config_dir }}/ca/root-ca.crt"
+gitlab_config_dir: "{{ openstack_config_dir }}"
+k3s_config_dir: "{{ openstack_config_dir }}"
+postgresql_config_dir: "{{ openstack_config_dir }}"
+build_runner_config_dir: "{{ openstack_config_dir }}"
+kubernetes_runner_config_dir: "{{ openstack_config_dir }}"
+monitoring_config_dir: "{{ openstack_config_dir }}"
+self_check_config_dir: "{{ openstack_config_dir }}"
+internal_dns_upstream: "{{ '1.1.1.1' if inventory_hostname == 'runner' else openstack_resolver }}"
+gitlab_swap_mb: "{{ approved_swap_mib }}"
+gitlab_puma_workers: 0
+gitlab_shared_buffers: 256MB
+gitlab_sidekiq_concurrency: 5
+build_runner_concurrency: "{{ build_concurrency }}"
+build_runner_memory: "{{ build_memory_mib }}m"
+k3s_node_name: k3s
+k3s_egress_unit: "{{ playbook_dir }}/pod-egress.service"
+k3s_review_memory: 768Mi
+k3s_review_volumes: "{{ review_max_apps }}"
+k3s_environments:
+  review: review-runner
+  staging: staging-runner
+  production: production-runner
+kubernetes_runner_concurrency: 1
+monitoring_retention_days: "{{ prometheus_retention_days }}"
+monitoring_retention_size: 1GB
+monitoring_prometheus_mib: "{{ prometheus_limit_mib }}"
+# Live sizing after measured reclaim stalls. Keep the offline proposal immutable.
+monitoring_grafana_mib: 512
+monitoring_grafana_request_mib: 256
+monitoring_grafana_cpu_m: 50
+internal_dns_listener: "{{ internal_dns_address if inventory_hostname in ['runner', 'k3s'] else '127.0.0.1' }}"
+build_runner_pull_policy: always
+internal_dns_ipv4_build: "{{ inventory_hostname == 'runner' }}"
+internal_dns_build_fallback: "8.8.4.4"
